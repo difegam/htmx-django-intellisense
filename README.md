@@ -17,7 +17,7 @@
 <p align="center">
   <a href="https://marketplace.visualstudio.com/items?itemName=difegam3.htmx-django-intellisense"><img alt="VS Marketplace" src="https://vsmarketplacebadges.dev/version-short/difegam3.htmx-django-intellisense.svg?label=VS%20Marketplace&color=0C4B33"></a>
   <a href="https://open-vsx.org/extension/difegam3/htmx-django-intellisense"><img alt="Open VSX" src="https://img.shields.io/open-vsx/v/difegam3/htmx-django-intellisense?label=Open%20VSX&color=0C4B33"></a>
-  <img alt="HTMX 2.0.11 | 4.0.0" src="https://img.shields.io/badge/htmx-2.0.11%20%7C%204.0.0-4C8DFF">
+  <img alt="HTMX 2.0.11 | 4.0.2" src="https://img.shields.io/badge/htmx-2.0.11%20%7C%204.0.2-4C8DFF">
   <img alt="Django 6 partials" src="https://img.shields.io/badge/django-6%20partials-0C4B33">
   <img alt="VS Code 1.90+" src="https://img.shields.io/badge/vscode-1.90%2B-44D19A">
   <a href="https://difegam.github.io/htmx-django-intellisense/"><img alt="Documentation" src="https://img.shields.io/badge/docs-difegam.github.io-4F46E5"></a>
@@ -73,7 +73,7 @@ packaging, and releases.
 
 ## Why HTMX Django IntelliSense
 
-- **Both HTMX majors.** One catalog covers HTMX `2.0.11` and `4.0.0`. Version-specific
+- **Both HTMX majors.** One catalog covers HTMX `2.0.11` and `4.0.2`. Version-specific
     attributes, values, and modifiers are labelled, and a single setting narrows
     suggestions to one major.
 - **Context, not a word list.** `hx-swap`, `hx-trigger`, and `hx-target` suggest
@@ -181,7 +181,7 @@ its generated output.
 | Requirement | Supported                                                  |
 | ----------- | ---------------------------------------------------------- |
 | VS Code     | 1.90 or later                                              |
-| HTMX        | 2.0.11 and 4.0.0                                           |
+| HTMX        | 2.0.11 and 4.0.2                                           |
 | Django      | Templates via `batisteo.vscode-django`; partials need 6.0+ |
 
 `compatible` mode is the default and accepts the union of both HTMX versions.
