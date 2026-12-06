@@ -29,7 +29,7 @@ The extension validates only documented closed sets, such as `hx-boost`, `hx-enc
 
 ## HTMX 4.0 release support
 
-The offline catalog is pinned to **HTMX 4.0.0**, alongside HTMX 2.0.11. Select
+The offline catalog is pinned to **HTMX 4.0.2**, alongside HTMX 2.0.11. Select
 `htmxDjango.version: "4"` while migrating. The default remains `compatible`.
 
 This release adds `hx-query`, `hx-action`, `hx-morph-skip`, and
@@ -90,4 +90,4 @@ configuration strategy. They are not part of this release.
 
 Sources: [HTMX 4 changes](https://four.htmx.org/docs/whats-new-in-htmx-4),
 [migration guide](https://four.htmx.org/docs#migrating-from-htmx-2x-to-4x),
-and the [pinned 4.0.0 source](https://github.com/bigskysoftware/htmx/tree/v4.0.0).
+and the [pinned 4.0.2 source](https://github.com/bigskysoftware/htmx/tree/v4.0.2).
