@@ -105,3 +105,17 @@ test("unknown lookup returns ATTRIBUTE_NOT_FOUND", () => {
   assert.equal(result.ok, false);
   if (!result.ok) assert.equal(result.error.code, "ATTRIBUTE_NOT_FOUND");
 });
+
+test("unexpected analyzer failures report INTERNAL_ERROR without details", () => {
+  const broken = {
+    get data(): never {
+      throw new Error("secret internal detail");
+    },
+  } as unknown as CatalogIndex;
+  const result = checkTemplate(input(`<div hx-get="/x"></div>`), broken);
+  assert.equal(result.ok, false);
+  if (!result.ok) {
+    assert.equal(result.error.code, "INTERNAL_ERROR");
+    assert.doesNotMatch(result.error.message, /secret/);
+  }
+});

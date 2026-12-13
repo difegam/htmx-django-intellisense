@@ -36,7 +36,7 @@ export function checkTemplate(input: CheckInput, catalog: CatalogIndex): Capabil
       diagnostics,
     });
   } catch {
-    return invalid("CATALOG_UNAVAILABLE", "The capability check could not be completed.", "check");
+    return invalid("INTERNAL_ERROR", "The capability check could not be completed.", "check");
   }
 }
 
@@ -79,7 +79,7 @@ export function lookupAttribute(input: LookupInput, catalog: CatalogIndex): Capa
       entry,
     });
   } catch {
-    return invalid("CATALOG_UNAVAILABLE", "The catalog entry could not be serialized safely.", "catalog");
+    return invalid("INTERNAL_ERROR", "The catalog entry could not be serialized safely.", "catalog");
   }
 }
 
