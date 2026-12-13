@@ -266,7 +266,7 @@ async function main(): Promise<void> {
   for (const state of STATES) {
     rmSync(`${STATE_FILE}.${state}.ack`, { force: true });
   }
-  const vscodeExecutablePath = await downloadAndUnzipVSCode("1.90.2");
+  const vscodeExecutablePath = await downloadAndUnzipVSCode("1.99.0");
   const [cliPath, ...cliArgs] = resolveCliArgsFromVSCodeExecutablePath(vscodeExecutablePath);
   if (cliPath === undefined) {
     throw new Error("Unable to resolve the VS Code CLI path from the screenshot runtime");

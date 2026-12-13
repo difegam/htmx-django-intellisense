@@ -4,6 +4,10 @@ dist/
 build/
 tools/dist/
 tools/build/
+packages/cli/dist/
+packages/cli/resources/
+packages/cli/skills/
+packages/cli/THIRD_PARTY_NOTICES.md
 .venv/
 .pytest_cache/
 .ruff_cache/

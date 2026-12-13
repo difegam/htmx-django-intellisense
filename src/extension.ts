@@ -2,6 +2,7 @@ import * as vscode from "vscode";
 
 import { type CatalogAttribute, type CatalogIndex, type HtmxVersionMode, loadCatalog } from "./catalog.js";
 import { analyzeDocument } from "./diagnostics.js";
+import { registerCheckActiveTemplateTool } from "./vscodeTools/checkActiveTemplate.js";
 import { computeQuickFixes } from "./quickfixes.js";
 import { evictScan, getScan } from "./scanCache.js";
 import {
@@ -1102,6 +1103,7 @@ export function activate(context: vscode.ExtensionContext): void {
     );
     return;
   }
+  registerCheckActiveTemplateTool(context, catalog);
   const diagnostics = vscode.languages.createDiagnosticCollection(DIAGNOSTIC_SOURCE);
   const timers = new Map<string, NodeJS.Timeout>();
   const partialWatcher = vscode.workspace.createFileSystemWatcher(SOURCE_FILE_GLOB);

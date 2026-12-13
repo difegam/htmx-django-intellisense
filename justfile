@@ -51,6 +51,7 @@ verify:
     uv run --project tools pyrefly check --config tools/pyproject.toml
     uv run --project tools pytest -c tools/pyproject.toml tools/tests
     npm run test:coverage
+    npm run test:cli-package
     npm run build-data
     npm run build-snippets
     git diff --exit-code -- htmx.catalog.json snippets/django-htmx.json docs/reference/snippets.md

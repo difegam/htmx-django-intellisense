@@ -19,7 +19,7 @@
   <a href="https://open-vsx.org/extension/difegam3/htmx-django-intellisense"><img alt="Open VSX" src="https://img.shields.io/open-vsx/v/difegam3/htmx-django-intellisense?label=Open%20VSX&color=0C4B33"></a>
   <img alt="HTMX 2.0.11 | 4.0.2" src="https://img.shields.io/badge/htmx-2.0.11%20%7C%204.0.2-4C8DFF">
   <img alt="Django 6 partials" src="https://img.shields.io/badge/django-6%20partials-0C4B33">
-  <img alt="VS Code 1.90+" src="https://img.shields.io/badge/vscode-1.90%2B-44D19A">
+  <img alt="VS Code 1.99+" src="https://img.shields.io/badge/vscode-1.99%2B-44D19A">
   <a href="https://difegam.github.io/htmx-django-intellisense/"><img alt="Documentation" src="https://img.shields.io/badge/docs-difegam.github.io-4F46E5"></a>
   <a href="https://github.com/difegam/htmx-django-intellisense/actions/workflows/verify.yml"><img alt="CI" src="https://github.com/difegam/htmx-django-intellisense/actions/workflows/verify.yml/badge.svg"></a>
   <a href="https://deepwiki.com/difegam/htmx-django-intellisense"><img alt="Ask DeepWiki" src="https://img.shields.io/badge/DeepWiki-ask-0C4B33"></a>
@@ -87,6 +87,9 @@ packaging, and releases.
     modals, out-of-band swaps, and partial responses.
 - **Offline.** The extension reads its committed catalog and makes no runtime
     network requests.
+- **Agent check.** VS Code 1.99+ Chat can check the active HTML or Django
+    template, including unsaved edits, through `#htmxCheckActiveTemplate`. See
+    the [agent tool guide](https://difegam.github.io/htmx-django-intellisense/reference/vscode-tools/).
 
 ## Features
 
@@ -180,7 +183,7 @@ its generated output.
 
 | Requirement | Supported                                                  |
 | ----------- | ---------------------------------------------------------- |
-| VS Code     | 1.90 or later                                              |
+| VS Code     | 1.99 or later                                              |
 | HTMX        | 2.0.11 and 4.0.2                                           |
 | Django      | Templates via `batisteo.vscode-django`; partials need 6.0+ |
 

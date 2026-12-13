@@ -34,7 +34,10 @@ npm run test:extension
 - `npm run lint` runs ESLint over the TypeScript source.
 - `npm run check-types` runs `tsc --noEmit`.
 - `npm run test:unit` compiles the source and runs the Node unit tests in `out/test/*.test.js`.
-- `npm run test:extension` compiles, bundles `dist/extension.js`, downloads VS Code 1.90.2, installs the `batisteo.vscode-django` dependency, and runs the extension-host smoke suite.
+- `npm run test:extension` compiles, bundles `dist/extension.js`, downloads VS
+    Code 1.99.0 (the declared minimum), installs the `batisteo.vscode-django`
+    dependency, and runs the extension-host suite. CI also runs the suite on
+    current stable.
 
 To run the full test surface, including Python generator tests and snippet validation:
 

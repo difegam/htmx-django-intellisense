@@ -12,9 +12,8 @@ import {
 async function main(): Promise<void> {
   const extensionDevelopmentPath = path.resolve(__dirname, "../..");
   const extensionTestsPath = path.resolve(__dirname, "suite/index");
-  // Defaults to the declared engines.vscode minimum; CI overrides this to also
-  // exercise the latest stable build (see VSCODE_TEST_VERSION in the matrix).
-  const vscodeExecutablePath = await downloadAndUnzipVSCode(process.env.VSCODE_TEST_VERSION ?? "1.90.2");
+  // Defaults to the declared engines.vscode minimum; CI also exercises stable.
+  const vscodeExecutablePath = await downloadAndUnzipVSCode(process.env.VSCODE_TEST_VERSION ?? "1.99.0");
   const [cliPath, ...cliArgs] = resolveCliArgsFromVSCodeExecutablePath(vscodeExecutablePath);
   if (cliPath === undefined) {
     throw new Error("Unable to resolve the VS Code CLI path from the test runtime");
@@ -41,6 +40,8 @@ async function main(): Promise<void> {
     "{% partialdef card %}<article>B</article>{% endpartialdef %}\n",
   );
   writeFileSync(path.join(workspacePath, "include.html"), '{% include "shared/cards.html#card" %}\n');
+  writeFileSync(path.join(workspacePath, "agent-check.html"), "<div></div>\n");
+  writeFileSync(path.join(workspacePath, "agent-check-clean.html"), "<div></div>\n");
   writeFileSync(
     path.join(workspacePath, "views.py"),
     [

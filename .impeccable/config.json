@@ -1,0 +1,14 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "overused-font",
+        "value": "inter",
+        "createdAt": "2026-12-13T11:37:50.871Z",
+        "reason": "Agent: zensical.toml explicitly sets Inter as the documentation text font"
+      }
+    ]
+  }
+}
