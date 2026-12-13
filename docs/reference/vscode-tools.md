@@ -14,7 +14,9 @@ responses, or check browser behavior.
 The operation requires a trusted workspace and an active `html` or
 `django-html` file inside a workspace folder. It only reads the editor buffer
 and resource-scoped settings. Output is bounded to 50 findings and 16 KiB; the
-response includes the full finding count and a truncation flag. Use the
+response includes the full finding count and a truncation flag. Findings are
+ordered warnings first, and a truncated response keeps the leading findings in
+that order. Use the
 [`htmx-django` CLI](cli.md) to check a saved file or pass unsaved content
 through stdin from another agent client.
 

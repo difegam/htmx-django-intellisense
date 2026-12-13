@@ -66,11 +66,14 @@ export function createCheckTemplateResponse(
     truncated: false,
   };
 
+  // Keep an ordered prefix: stop at the first finding that does not fit so a later hint never
+  // survives while an earlier warning is dropped.
   for (const finding of findings) {
     if (response.diagnostics.length >= MAX_TOOL_DIAGNOSTICS) break;
     response.diagnostics.push(finding);
     if (utf8Size(JSON.stringify(response)) > MAX_TOOL_RESULT_BYTES) {
       response.diagnostics.pop();
+      break;
     }
   }
   response.truncated = response.diagnostics.length < findings.length;

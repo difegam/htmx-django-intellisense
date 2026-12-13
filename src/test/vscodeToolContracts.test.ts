@@ -85,7 +85,7 @@ test("orders warnings before hints while preserving source order within each sev
   );
 });
 
-test("omits an oversized finding and continues selecting findings that fit", () => {
+test("stops at the first finding that does not fit so results stay an ordered prefix", () => {
   const findings = [
     {
       code: "large",
@@ -107,8 +107,7 @@ test("omits an oversized finding and continues selecting findings that fit", () 
     findings,
   );
 
-  assert.equal(result.diagnostics.length, 1);
-  assert.equal(result.diagnostics[0]?.code, "small");
+  assert.equal(result.diagnostics.length, 0);
   assert.equal(result.totalDiagnostics, 2);
   assert.equal(result.truncated, true);
   assert.ok(Buffer.byteLength(JSON.stringify(result), "utf8") <= MAX_TOOL_RESULT_BYTES);
