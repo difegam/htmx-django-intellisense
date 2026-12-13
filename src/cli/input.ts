@@ -6,7 +6,6 @@ import { pathToFileURL } from "node:url";
 import type { ErrorCode } from "../capabilities/contracts.js";
 import { MAX_CAPABILITY_INPUT_BYTES } from "../capabilities/limits.js";
 
-export const MAX_INPUT_BYTES = MAX_CAPABILITY_INPUT_BYTES;
 const CHUNK_BYTES = 64 * 1024;
 
 export class CliInputError extends Error {
@@ -47,10 +46,32 @@ function decodeUtf8(buffer: Uint8Array): string {
   }
 }
 
+/** Accumulates input chunks and rejects as soon as the shared capability input limit is exceeded. */
+class BoundedInput {
+  private readonly chunks: Buffer[] = [];
+  private total = 0;
+
+  /** Bytes to request next so a read can prove the limit was exceeded by one byte. */
+  get remaining(): number {
+    return MAX_CAPABILITY_INPUT_BYTES + 1 - this.total;
+  }
+
+  push(chunk: Buffer): void {
+    this.total += chunk.byteLength;
+    if (this.total > MAX_CAPABILITY_INPUT_BYTES) {
+      throw new CliInputError("INPUT_TOO_LARGE", "Input exceeds the 2 MiB limit.");
+    }
+    this.chunks.push(chunk);
+  }
+
+  text(): string {
+    return decodeUtf8(Buffer.concat(this.chunks, this.total));
+  }
+}
+
 export async function readFileInput(
   file: string,
   root: string,
-  _languageId: "html" | "django-html",
   signal: AbortSignal,
 ): Promise<{ text: string; source: { kind: "file"; identity: string } }> {
   abortIfNeeded(signal);
@@ -76,21 +97,17 @@ export async function readFileInput(
     ) {
       throw new CliInputError("ACCESS_DENIED", "Only regular files inside the allowed root can be read.");
     }
-    const chunks: Buffer[] = [];
-    let total = 0;
+    const input = new BoundedInput();
     while (true) {
       abortIfNeeded(signal);
-      const buffer = Buffer.allocUnsafe(Math.min(CHUNK_BYTES, MAX_INPUT_BYTES + 1 - total));
+      const buffer = Buffer.allocUnsafe(Math.min(CHUNK_BYTES, input.remaining));
       const { bytesRead } = await handle.read(buffer, 0, buffer.length, null);
       if (bytesRead === 0) break;
-      total += bytesRead;
-      if (total > MAX_INPUT_BYTES)
-        throw new CliInputError("INPUT_TOO_LARGE", "Input exceeds the 2 MiB limit.");
-      chunks.push(buffer.subarray(0, bytesRead));
+      input.push(buffer.subarray(0, bytesRead));
     }
     abortIfNeeded(signal);
     return {
-      text: decodeUtf8(Buffer.concat(chunks, total)),
+      text: input.text(),
       source: { kind: "file", identity: pathToFileURL(initialCanonical).href },
     };
   } catch (error) {
@@ -105,19 +122,14 @@ export async function readStdinInput(
   stream: AsyncIterable<Uint8Array>,
   signal: AbortSignal,
 ): Promise<{ text: string; source: { kind: "stdin"; identity: "stdin" } }> {
-  const chunks: Buffer[] = [];
-  let total = 0;
+  const input = new BoundedInput();
   try {
     for await (const chunk of stream) {
       abortIfNeeded(signal);
-      const buffer = Buffer.from(chunk);
-      total += buffer.byteLength;
-      if (total > MAX_INPUT_BYTES)
-        throw new CliInputError("INPUT_TOO_LARGE", "Input exceeds the 2 MiB limit.");
-      chunks.push(buffer);
+      input.push(Buffer.from(chunk));
     }
     abortIfNeeded(signal);
-    return { text: decodeUtf8(Buffer.concat(chunks, total)), source: { kind: "stdin", identity: "stdin" } };
+    return { text: input.text(), source: { kind: "stdin", identity: "stdin" } };
   } catch (error) {
     if (error instanceof CliInputError) throw error;
     throw new CliInputError("INVALID_INPUT", "Standard input could not be read.");

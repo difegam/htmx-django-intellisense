@@ -137,12 +137,7 @@ export async function runCli(
       const source =
         file === undefined
           ? await readStdinInput(io.stdin, io.signal)
-          : await readFileInput(
-              file,
-              typeof options.root === "string" ? options.root : io.cwd,
-              language.data,
-              io.signal,
-            );
+          : await readFileInput(file, typeof options.root === "string" ? options.root : io.cwd, io.signal);
       const result = checkTemplate({ ...source, languageId: language.data, mode: mode.data }, catalog);
       resultCode = checkExitCode(result, failOn.data);
       emit(result, source.text);
