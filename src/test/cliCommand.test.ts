@@ -40,7 +40,11 @@ test("checks file and stdin and looks up catalog entries", async (t) => {
   const file = await invoke(["check", "template.html", "--json"], root);
   assert.equal(file.code, 1);
   assert.equal(JSON.parse(file.stdout).diagnostics[0].code, "unknown-attribute");
-  const stdin = await invoke(["check", "--stdin", "--json"], root, `<div hx-unknown></div>`);
+  const stdin = await invoke(
+    ["check", "--stdin", "--language", "html", "--json"],
+    root,
+    `<div hx-unknown></div>`,
+  );
   assert.equal(stdin.code, 1);
   assert.equal(JSON.parse(stdin.stdout).source.identity, "stdin");
   const lookup = await invoke(["catalog", "hx-get", "--json"], root);
@@ -48,10 +52,25 @@ test("checks file and stdin and looks up catalog entries", async (t) => {
   assert.equal(JSON.parse(lookup.stdout).entry.canonicalName, "hx-get");
 });
 
+test("defaults file checks to Django templates and requires a language for stdin", async (t) => {
+  const root = await mkdtemp(path.join(os.tmpdir(), "htmx-cli-language-"));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  await writeFile(path.join(root, "template.html"), `{% partial missing %}`);
+
+  const file = await invoke(["check", "template.html", "--json"], root);
+  assert.equal(file.code, 1);
+  assert.equal(JSON.parse(file.stdout).diagnostics[0].code, "unknown-partial");
+
+  const stdin = await invoke(["check", "--stdin", "--json"], root, `{% partial missing %}`);
+  assert.equal(stdin.code, 2);
+  assert.equal(JSON.parse(stdin.stdout).error.code, "INVALID_ARGUMENT");
+});
+
 test("invalid options, missing inputs and conflicting paths produce safe failures", async () => {
   for (const argv of [
     ["check", "--mode", "3", "--json"],
     ["check", "--threshold", "info", "--json"],
+    ["check", "--json"],
     ["check", "missing.html", "--stdin", "--json"],
     ["check", "file.html", "--root", "somewhere", "--stdin", "--json"],
     ["check", "--not-an-option", "--json"],
@@ -76,9 +95,18 @@ test("-- delimiter permits leading-dash paths and payload text does not select J
 
 test("hint and warning thresholds control status; help and version stay human", async () => {
   const hint = `<div hx-status=""></div>`;
-  assert.equal((await invoke(["check", "--stdin", "--mode", "2"], process.cwd(), hint)).code, 0);
   assert.equal(
-    (await invoke(["check", "--stdin", "--mode", "2", "--threshold", "hint"], process.cwd(), hint)).code,
+    (await invoke(["check", "--stdin", "--language", "html", "--mode", "2"], process.cwd(), hint)).code,
+    0,
+  );
+  assert.equal(
+    (
+      await invoke(
+        ["check", "--stdin", "--language", "html", "--mode", "2", "--threshold", "hint"],
+        process.cwd(),
+        hint,
+      )
+    ).code,
     1,
   );
   const help = await invoke(["--help", "--json"]);
@@ -90,7 +118,7 @@ test("hint and warning thresholds control status; help and version stay human", 
 
 test("oversized rendered output returns an output failure with exit code 2", async () => {
   const input = "<i hx-bad>".repeat(60_000);
-  const result = await invoke(["check", "--stdin", "--json"], process.cwd(), input);
+  const result = await invoke(["check", "--stdin", "--language", "html", "--json"], process.cwd(), input);
   assert.equal(result.code, 2);
   assert.equal(JSON.parse(result.stdout).error.code, "OUTPUT_TOO_LARGE");
 });

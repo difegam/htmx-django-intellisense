@@ -12,12 +12,12 @@ Build the local package with `npm run build:cli`, then install its tarball as de
 
 ## Commands
 
-| Command           | Purpose                                                                                      |
-| ----------------- | -------------------------------------------------------------------------------------------- |
-| `check [file]`    | Check one file inside the current working directory (or `--root`). With no file, read stdin. |
-| `catalog <query>` | Look up an attribute, alias, dynamic pattern, or modifier.                                   |
+| Command           | Purpose                                                                                                                                         |
+| ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| `check [file]`    | Check one file inside the current working directory (or `--root`). File checks default to `django-html`; pass `--language html` for plain HTML. |
+| `catalog <query>` | Look up an attribute, alias, dynamic pattern, or modifier.                                                                                      |
 
-`check` supports `--stdin`, `--root <directory>`, `--language html|django-html`, `--mode compatible|2|4`, `--threshold warning|hint`, and `--json`. `catalog` supports `--mode` and `--json`. `--help` and `--version` print human-readable output.
+Use `check --stdin --language html|django-html` to read standard input; stdin requires an explicit language. `check` also supports `--root <directory>`, `--mode compatible|2|4`, `--threshold warning|hint`, and `--json`. `catalog` supports `--mode` and `--json`. `--help` and `--version` print human-readable output.
 
 File access is read-only. File paths and resolved symlinks must stay within the selected root, and only regular files are accepted. Input is limited to 2 MiB of UTF-8 bytes; output is limited to 4 MiB. The checker reads disk state at command time. Pass the exact unsaved editor buffer through stdin when it should be checked.
 

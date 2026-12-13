@@ -83,28 +83,38 @@ export async function runCli(
     .option("--stdin", "Read template text from standard input")
     .option("--root <directory>", "Limit file reads to this root directory")
     .option("--mode <mode>", "HTMX mode", "compatible")
-    .option("--language <language>", "Template language", "html")
+    .option("--language <language>", "Template language (file default: django-html; required for stdin)")
     .option("--threshold <threshold>", "Fail at warning or hint severity", "warning");
   check.action(async (file: string | undefined, options: Record<string, unknown>) => {
     operation = "check";
     completed = true;
     const mode = HtmxVersionModeSchema.safeParse(options.mode);
-    const language = LanguageIdSchema.safeParse(options.language);
     const threshold = SeverityThresholdSchema.safeParse(options.threshold);
     const useStdin = options.stdin === true;
     if (
       (file !== undefined && useStdin) ||
+      (file === undefined && !useStdin) ||
       (options.root !== undefined && (file === undefined || useStdin))
     ) {
       const failure = safeFailure(
         "check",
         "INVALID_ARGUMENT",
-        "Use either one file or standard input; --root requires a file.",
+        file === undefined && !useStdin
+          ? "Provide one file or use --stdin."
+          : "Use either one file or standard input; --root requires a file.",
       );
       resultCode = 2;
       emit(failure);
       return;
     }
+    if (useStdin && options.language === undefined) {
+      resultCode = 2;
+      emit(safeFailure("check", "INVALID_ARGUMENT", "--language is required when reading from stdin."));
+      return;
+    }
+    const language = LanguageIdSchema.safeParse(
+      options.language ?? (file === undefined ? undefined : "django-html"),
+    );
     if (!mode.success || !language.success || !threshold.success) {
       resultCode = 2;
       emit(safeFailure("check", "INVALID_ARGUMENT", "Invalid mode, language, or threshold."));

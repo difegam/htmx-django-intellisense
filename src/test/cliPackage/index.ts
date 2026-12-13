@@ -44,10 +44,13 @@ test("packed CLI runs outside the checkout with only packaged resources", async 
   const invoke = (args: string[], input?: string) =>
     spawnSync(process.execPath, [executable, ...args], { cwd: temp, input, encoding: "utf8" });
   assert.equal(invoke(["--version"]).stdout, "0.3.0\n");
-  const clean = invoke(["check", "--stdin", "--json"], "<div></div>");
+  const clean = invoke(["check", "--stdin", "--language", "html", "--json"], "<div></div>");
   assert.equal(clean.status, 0);
   assert.equal(JSON.parse(clean.stdout).ok, true);
-  const invalid = invoke(["check", "--stdin", "--json"], "<form hx-methd='post'></form>");
+  const invalid = invoke(
+    ["check", "--stdin", "--language", "html", "--json"],
+    "<form hx-methd='post'></form>",
+  );
   assert.equal(invalid.status, 1);
   assert.equal(JSON.parse(invalid.stdout).diagnostics[0].code, "unknown-attribute");
   const lookup = invoke(["catalog", "hx-get", "--json"]);
@@ -62,7 +65,7 @@ test("packed CLI runs outside the checkout with only packaged resources", async 
   const unavailableCatalog = path.join(packageRoot, "resources", "htmx.catalog.json.disabled");
   await rename(catalogFile, unavailableCatalog);
   try {
-    const catalogError = invoke(["check", "--stdin", "--json"]);
+    const catalogError = invoke(["check", "--stdin", "--language", "html", "--json"]);
     assert.equal(catalogError.status, 2);
     assert.equal(JSON.parse(catalogError.stdout).error.code, "CATALOG_UNAVAILABLE");
     const delimiter = invoke(["check", "--", "--json"]);
@@ -76,7 +79,7 @@ test("packed CLI runs outside the checkout with only packaged resources", async 
     ["SIGINT", 130],
     ["SIGTERM", 143],
   ] as const) {
-    const child = spawn(process.execPath, [executable, "check", "--stdin", "--json"], {
+    const child = spawn(process.execPath, [executable, "check", "--stdin", "--language", "html", "--json"], {
       cwd: temp,
       stdio: ["pipe", "pipe", "pipe"],
     });
