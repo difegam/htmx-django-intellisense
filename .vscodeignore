@@ -51,6 +51,8 @@ justfile
 node_modules/**
 package-lock.json
 eslint.config.mjs
+knip.json
+.prettierignore
 
 # Media/demo assets not required for runtime
 demo-1.png
