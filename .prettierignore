@@ -7,7 +7,6 @@ packages/cli/skills/
 packages/cli/THIRD_PARTY_NOTICES.md
 .vscode-test/
 .cache/
-.impeccable/hook.cache.json
 node_modules/
 
 # Generated data — owned by the Python tools/, not hand-edited
