@@ -9,24 +9,14 @@ import {
   versionApplies,
   type CapabilityResult,
   type CheckInput,
-  type ErrorCode,
   type LookupInput,
-  type Operation,
   type Severity,
 } from "./contracts.js";
-
-function invalid(
-  code: ErrorCode,
-  message: string,
-  operation: Exclude<Operation, "unknown">,
-): CapabilityResult {
-  return makeFailure(operation, code, message);
-}
 
 export function checkTemplate(input: CheckInput, catalog: CatalogIndex): CapabilityResult {
   const parsed = CheckInputSchema.safeParse(input);
   if (!parsed.success) {
-    return invalid("INVALID_INPUT", "The check request is invalid.", "check");
+    return makeFailure("check", "INVALID_INPUT", "The check request is invalid.");
   }
 
   const request = parsed.data;
@@ -42,37 +32,25 @@ export function checkTemplate(input: CheckInput, catalog: CatalogIndex): Capabil
       diagnostics,
     });
   } catch {
-    return invalid("INTERNAL_ERROR", "The capability check could not be completed.", "check");
+    return makeFailure("check", "INTERNAL_ERROR", "The capability check could not be completed.");
   }
 }
 
 export function lookupAttribute(input: LookupInput, catalog: CatalogIndex): CapabilityResult {
   const parsed = LookupInputSchema.safeParse(input);
   if (!parsed.success) {
-    return invalid("INVALID_INPUT", "The catalog request is invalid.", "catalog");
+    return makeFailure("catalog", "INVALID_INPUT", "The catalog request is invalid.");
   }
 
   const request = parsed.data;
   const resolved = catalog.resolve(request.query.trim());
   if (resolved === undefined) {
-    return invalid(
+    return makeFailure(
+      "catalog",
       "ATTRIBUTE_NOT_FOUND",
       `No HTMX catalog entry matches '${request.query.trim()}'.`,
-      "catalog",
     );
   }
-  const entry = {
-    canonicalName: resolved.canonicalName,
-    displayName: resolved.displayName,
-    versions: resolved.versions,
-    description: resolved.description,
-    documentation: resolved.documentation,
-    ...(resolved.categories === undefined ? {} : { categories: resolved.categories }),
-    ...(resolved.examples === undefined ? {} : { examples: resolved.examples }),
-    ...(resolved.attribute === undefined ? {} : { attribute: resolved.attribute }),
-    ...(resolved.modifier === undefined ? {} : { modifier: resolved.modifier }),
-    ...(resolved.pattern === undefined ? {} : { pattern: resolved.pattern }),
-  };
   try {
     return CapabilityResultSchema.parse({
       schemaVersion: 1,
@@ -82,10 +60,10 @@ export function lookupAttribute(input: LookupInput, catalog: CatalogIndex): Capa
       catalogVersions: catalogVersions(catalog),
       query: request.query,
       supportedInMode: versionApplies(resolved.versions, request.mode),
-      entry,
+      entry: resolved,
     });
   } catch {
-    return invalid("INTERNAL_ERROR", "The catalog entry could not be serialized safely.", "catalog");
+    return makeFailure("catalog", "INTERNAL_ERROR", "The catalog entry could not be serialized safely.");
   }
 }
 

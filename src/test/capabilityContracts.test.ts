@@ -14,60 +14,39 @@ test("rejects invalid mode and unknown request keys", () => {
   assert.equal(CheckInputSchema.safeParse({ ...base, surprise: true }).success, false);
 });
 
-test("accepts a warning diagnostic in a successful result", () => {
-  const result = {
+function checkResult(diagnostic: Record<string, unknown>) {
+  return {
     schemaVersion: 1,
     operation: "check",
     ok: true,
     mode: "compatible",
     catalogVersions: { htmx2: "2.0.11", htmx4: "4.0.2" },
     source: { kind: "stdin", identity: "stdin" },
-    diagnostics: [
-      {
-        code: "unknown-attribute",
-        severity: "warning",
-        message: "Unknown",
-        range: { start: { line: 0, character: 1 }, end: { line: 0, character: 4 } },
-      },
-    ],
+    diagnostics: [diagnostic],
   };
+}
+
+function diagnosticWithRange(start: [number, number], end: [number, number]) {
+  return {
+    code: "unknown-attribute",
+    severity: "warning",
+    message: "Unknown",
+    range: {
+      start: { line: start[0], character: start[1] },
+      end: { line: end[0], character: end[1] },
+    },
+  };
+}
+
+test("accepts a warning diagnostic in a successful result", () => {
+  const result = checkResult(diagnosticWithRange([0, 1], [0, 4]));
   assert.equal(CapabilityResultSchema.safeParse(result).success, true);
 });
 
 test("rejects negative ranges and failures contain no stack", () => {
-  const result = {
-    schemaVersion: 1,
-    operation: "check",
-    ok: true,
-    mode: "compatible",
-    catalogVersions: { htmx2: "2", htmx4: "4" },
-    source: { kind: "stdin", identity: "stdin" },
-    diagnostics: [
-      {
-        code: "x",
-        severity: "hint",
-        message: "x",
-        range: { start: { line: -1, character: 0 }, end: { line: 0, character: 0 } },
-      },
-    ],
-  };
-  assert.equal(CapabilityResultSchema.safeParse(result).success, false);
-  const reversed = {
-    schemaVersion: 1,
-    operation: "check",
-    ok: true,
-    mode: "compatible",
-    catalogVersions: { htmx2: "2", htmx4: "4" },
-    source: { kind: "stdin", identity: "stdin" },
-    diagnostics: [
-      {
-        code: "x",
-        severity: "hint",
-        message: "x",
-        range: { start: { line: 1, character: 0 }, end: { line: 0, character: 9 } },
-      },
-    ],
-  };
+  const negative = checkResult(diagnosticWithRange([-1, 0], [0, 0]));
+  assert.equal(CapabilityResultSchema.safeParse(negative).success, false);
+  const reversed = checkResult(diagnosticWithRange([1, 0], [0, 9]));
   assert.equal(CapabilityResultSchema.safeParse(reversed).success, false);
   const failure = makeFailure("unknown", "INVALID_ARGUMENT", "Bad input");
   assert.deepEqual(Object.keys(failure).sort(), ["error", "ok", "operation", "schemaVersion"]);

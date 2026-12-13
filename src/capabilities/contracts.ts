@@ -1,15 +1,16 @@
 import * as z from "zod";
 
-import type { CatalogIndex, HtmxVersionMode } from "../catalog.js";
+import type { CatalogData, CatalogIndex, HtmxVersionMode } from "../catalog.js";
 
 export const HtmxVersionModeSchema = z.enum(["compatible", "2", "4"]);
 export const LanguageIdSchema = z.enum(["html", "django-html"]);
 export const SeveritySchema = z.enum(["warning", "hint"]);
-export const OperationSchema = z.enum(["check", "catalog", "unknown"]);
+const HtmxMajorSchema = z.enum(["2", "4"]);
+const OperationSchema = z.enum(["check", "catalog", "unknown"]);
 export type LanguageId = z.infer<typeof LanguageIdSchema>;
 export type Severity = z.infer<typeof SeveritySchema>;
 export type Operation = z.infer<typeof OperationSchema>;
-export const SourceSchema = z.discriminatedUnion("kind", [
+const SourceSchema = z.discriminatedUnion("kind", [
   z.strictObject({ kind: z.literal("file"), identity: z.string().url() }),
   z.strictObject({ kind: z.literal("stdin"), identity: z.literal("stdin") }),
 ]);
@@ -52,7 +53,7 @@ const AttributeValueSchema = z.strictObject({
   name: z.string(),
   description: z.string(),
   insertText: z.string().optional(),
-  versions: z.array(z.enum(["2", "4"])).optional(),
+  versions: z.array(HtmxMajorSchema).optional(),
   kind: z.string().optional(),
   documentation: z.string().optional(),
 });
@@ -60,7 +61,7 @@ const AttributeValueSchema = z.strictObject({
 const AttributeSchema = z.strictObject({
   name: z.string(),
   description: z.string(),
-  versions: z.array(z.enum(["2", "4"])),
+  versions: z.array(HtmxMajorSchema),
   documentation: z.record(z.string(), z.string()),
   categories: z.record(z.string(), z.string()),
   values: z.array(AttributeValueSchema).optional(),
@@ -73,7 +74,7 @@ const AttributeSchema = z.strictObject({
 const ResolvedEntrySchema = z.strictObject({
   canonicalName: z.string(),
   displayName: z.string(),
-  versions: z.array(z.enum(["2", "4"])),
+  versions: z.array(HtmxMajorSchema),
   description: z.string(),
   documentation: z.record(z.string(), z.string()),
   categories: z.record(z.string(), z.string()).optional(),
@@ -85,7 +86,7 @@ const ResolvedEntrySchema = z.strictObject({
       name: z.string(),
       pattern: z.string(),
       description: z.string(),
-      versions: z.array(z.enum(["2", "4"])),
+      versions: z.array(HtmxMajorSchema),
       documentation: z.record(z.string(), z.string()),
       categories: z.record(z.string(), z.string()).optional(),
       examples: z.record(z.string(), z.string()).optional(),
@@ -113,7 +114,7 @@ const LookupSuccessSchema = z.strictObject({
   entry: ResolvedEntrySchema,
 });
 
-export const ErrorCodeSchema = z.enum([
+const ErrorCodeSchema = z.enum([
   "INVALID_ARGUMENT",
   "INVALID_INPUT",
   "ACCESS_DENIED",
@@ -144,8 +145,8 @@ export function makeFailure(operation: Operation, code: ErrorCode, message: stri
   return { schemaVersion: 1, operation, ok: false, error: { code, message } };
 }
 
-export function catalogVersions(catalog: CatalogIndex): { htmx2: string; htmx4: string } {
-  return { htmx2: catalog.data.generatedFrom.htmx2, htmx4: catalog.data.generatedFrom.htmx4 };
+export function catalogVersions(catalog: CatalogIndex): CatalogData["generatedFrom"] {
+  return { ...catalog.data.generatedFrom };
 }
 
 export function versionApplies(versions: readonly string[], mode: HtmxVersionMode): boolean {
