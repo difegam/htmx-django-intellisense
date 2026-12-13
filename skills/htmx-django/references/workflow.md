@@ -67,7 +67,7 @@ htmx-django catalog <attribute-or-modifier> [--htmx-version compatible|2|4] [--j
 htmx-django --help
 ```
 
-With no file, `check` reads standard input. `--stdin` makes that choice explicit. A file path and `--stdin` cannot be combined. `--root` changes the allowed root for file reads; the default is the current working directory. File paths and their symlink targets must remain inside that root. Only regular files are accepted.
+`check` needs exactly one file path or `--stdin`; it never reads standard input implicitly. `--stdin` also requires `--language html` or `--language django-html`, while file checks default to `django-html`. A file path and `--stdin` cannot be combined. `--root` changes the allowed root for file reads; the default is the current working directory. File paths and their symlink targets must remain inside that root. Only regular files are accepted.
 
 ## Result handling
 
@@ -77,7 +77,7 @@ With no file, `check` reads standard input. `--stdin` makes that choice explicit
 - Exit `130` or `143`: interrupted by SIGINT or SIGTERM.
 - `--help` and `--version` print human-readable output and return `0`.
 
-JSON mode writes one newline-terminated object to stdout without a banner or ANSI color. `schemaVersion` is `1`. A check result includes `operation: "check"`, `ok`, `mode`, catalog source versions, source identity, and diagnostics. Diagnostic ranges use zero-based lines and UTF-16 code-unit columns; the end is exclusive. Human output uses one-based line and column numbers. `--json` is parsed as an option only before the `--` delimiter and is never inferred from a filename or template contents.
+JSON mode writes one newline-terminated object to stdout without a banner or ANSI color, for failures too. Human mode writes results to stdout and `Error [CODE]: message` failures to stderr, and ends a check with a findings summary. `schemaVersion` is `1`. A check result includes `operation: "check"`, `ok`, `mode`, catalog source versions, source identity, and diagnostics. Diagnostic ranges use zero-based lines and UTF-16 code-unit columns; the end is exclusive. Human output uses one-based line and column numbers. `--json` is parsed as an option only before the `--` delimiter and is never inferred from a filename or template contents.
 
 Failures use `ok: false` and an `error` with a stable `code` and safe `message`; they do not include stack traces. Check results include all warnings and hints regardless of `--fail-on`, which affects only the process exit code.
 

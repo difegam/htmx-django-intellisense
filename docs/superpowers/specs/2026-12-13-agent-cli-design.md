@@ -2,13 +2,13 @@
 
 Status: implementation scope for review. Branch: `feat/agent-capabilities`.
 
-This narrows [the framework assessment](../../research/agent-integration-frameworks.md) to P0. P1 editor tools and P2 MCP remain later milestones. No product implementation is authorized by this document alone.
+This narrows [the framework assessment](../../research/agent-integration-frameworks.md) to P0. The P1 editor tool landed on the same branch through [its own plan](../plans/2026-12-13-vscode-language-model-tool.md); P2 MCP remains a later milestone. No product implementation is authorized by this document alone.
 
 ## Intent and approach
 
 Expose the existing offline HTMX analysis to terminal users and coding agents. Reuse TypeScript scanner, diagnostics, and catalog behavior so editor and terminal results agree for identical text and version mode.
 
-Considered VS Code-only integration, MCP first, and layered CLI/skills followed by editor tools and MCP. The proposed layered approach produces independently useful checks without changing the VS Code 1.90 compatibility baseline.
+Considered VS Code-only integration, MCP first, and layered CLI/skills followed by editor tools and MCP. The layered approach produces independently useful checks. The CLI itself does not depend on VS Code; the P1 editor tool raised the extension minimum from 1.90 to 1.99. The Language Model Tool API was finalized in [VS Code 1.95](https://code.visualstudio.com/updates/v1_95), but extension tools reach Copilot agent mode only from [VS Code 1.99](https://code.visualstudio.com/updates/v1_99), and only when they set `toolReferenceName` and `canBeReferencedInPrompt`.
 
 Use Commander 15 for CLI parsing and Zod 4 for request/result validation. Both are bundled into the standalone CLI, not imported by extension activation. Preserve the existing Python Cyclopts tooling. Sources: [Commander manifest](https://github.com/tj/commander.js/blob/master/package.json), [Zod JSON Schema](https://zod.dev/json-schema).
 
@@ -48,7 +48,7 @@ Only read explicitly requested input. Do not scan directories, load executable w
 
 Cap input at 2 MiB of UTF-8 bytes and serialized output at 4 MiB. Check file size before bounded reads, and enforce the cap while reading to cover growth races. Bound stdin streaming. Serialize and size-check before writing once to stdout. Validate operation inputs/results with JSON-compatible schemas, and keep path authorization separate from structural validation.
 
-JSON mode prints one envelope and newline to stdout, with no color or banners. Human mode prints filename/position, severity/code, sanitized message and source excerpt, then a summary. Use one-based human positions and escape terminal control characters in input-derived display text. JSON preserves the data through normal JSON escaping. No spinners, prompts, ANSI color dependency, or TUI in P0.
+JSON mode prints one envelope and newline to stdout, with no color or banners, including for failures. Human mode writes failures to stderr and results to stdout ([clig.dev](https://clig.dev/#the-basics)). Human mode prints filename/position, severity/code, sanitized message and source excerpt, then a summary. Use one-based human positions and escape terminal control characters in input-derived display text. JSON preserves the data through normal JSON escaping. No spinners, prompts, ANSI color dependency, or TUI in P0.
 
 ## Distribution and verification
 

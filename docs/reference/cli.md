@@ -32,7 +32,7 @@ File access is read-only. File paths and resolved symlinks must stay within the 
 
 All findings appear in the result; `--fail-on` only changes status. The default is `warning`, so hints are reported without failing. `--htmx-version` defaults to `compatible`.
 
-`--json` writes one newline-terminated JSON object to stdout. Result `schemaVersion` is `1`; failures contain a stable error code and safe message without stack details. Diagnostic ranges use zero-based lines and UTF-16 code-unit columns with an exclusive end; human output uses one-based positions. Help/version output is always human-readable. `--json` is an option only before the `--` delimiter.
+`--json` writes one newline-terminated JSON object to stdout, for failures too. Without `--json`, results go to stdout, ending with a findings summary, and `Error [CODE]: message` failures go to stderr. Result `schemaVersion` is `1`; failures contain a stable error code and safe message without stack details. Diagnostic ranges use zero-based lines and UTF-16 code-unit columns with an exclusive end; human output uses one-based positions. Help/version output is always human-readable. `--json` is an option only before the `--` delimiter.
 
 The portable [htmx-django agent skill](https://github.com/difegam/htmx-django-intellisense/blob/main/skills/htmx-django/SKILL.md)
 guides Django + HTMX request/response work, version-aware partial templates,
