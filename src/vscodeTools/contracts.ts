@@ -1,33 +1,21 @@
 import * as z from "zod";
 
-import type { CatalogIndex, HtmxVersionMode } from "../catalog.js";
-import {
-  catalogVersions,
-  makeFailure,
-  type CapabilityDiagnostic,
-  type CapabilityResult,
-  type LanguageId,
-} from "../capabilities/contracts.js";
+import type { CatalogData, CatalogIndex, HtmxVersionMode } from "../catalog.js";
+import { catalogVersions, type CapabilityDiagnostic, type LanguageId } from "../capabilities/contracts.js";
+import { utf8ByteLength } from "../capabilities/limits.js";
 
 export const CHECK_ACTIVE_TEMPLATE_TOOL_ID = "htmx-django-intellisense_checkActiveTemplate";
 export const CHECK_ACTIVE_TEMPLATE_INPUT = z.strictObject({});
 
-const generatedInputSchema = z.toJSONSchema(CHECK_ACTIVE_TEMPLATE_INPUT) as Record<string, unknown>;
-delete generatedInputSchema.$schema;
-export const CHECK_ACTIVE_TEMPLATE_INPUT_SCHEMA = generatedInputSchema;
-
 export const MAX_TOOL_DIAGNOSTICS = 50;
 export const MAX_TOOL_RESULT_BYTES = 16 * 1024;
 
+const severityRank = (diagnostic: CapabilityDiagnostic): number =>
+  diagnostic.severity === "warning" ? 0 : 1;
+
+/** Warnings first; `Array.prototype.sort` is stable, so source order is kept within a severity. */
 export function orderToolDiagnostics(findings: readonly CapabilityDiagnostic[]): CapabilityDiagnostic[] {
-  return findings
-    .map((diagnostic, index) => ({ diagnostic, index }))
-    .sort((left, right) => {
-      const severityOrder =
-        (left.diagnostic.severity === "warning" ? 0 : 1) - (right.diagnostic.severity === "warning" ? 0 : 1);
-      return severityOrder || left.index - right.index;
-    })
-    .map(({ diagnostic }) => diagnostic);
+  return [...findings].sort((left, right) => severityRank(left) - severityRank(right));
 }
 
 export interface CheckedDocument {
@@ -41,7 +29,7 @@ export interface CheckTemplateResponse {
   operation: "check";
   ok: true;
   mode: HtmxVersionMode;
-  catalogVersions: { htmx2: string; htmx4: string };
+  catalogVersions: CatalogData["generatedFrom"];
   document: CheckedDocument;
   diagnostics: CapabilityDiagnostic[];
   totalDiagnostics: number;
@@ -63,31 +51,19 @@ export function createCheckTemplateResponse(
     document,
     diagnostics: [],
     totalDiagnostics: findings.length,
+    // `false` serializes one byte longer than `true`, so sizing the envelope with it is conservative.
     truncated: false,
   };
 
   // Keep an ordered prefix: stop at the first finding that does not fit so a later hint never
-  // survives while an earlier warning is dropped.
+  // survives while an earlier warning is dropped. Each finding adds its JSON plus a separating comma.
+  let size = utf8ByteLength(JSON.stringify(response));
   for (const finding of findings) {
     if (response.diagnostics.length >= MAX_TOOL_DIAGNOSTICS) break;
+    size += utf8ByteLength(JSON.stringify(finding)) + (response.diagnostics.length > 0 ? 1 : 0);
+    if (size > MAX_TOOL_RESULT_BYTES) break;
     response.diagnostics.push(finding);
-    if (utf8Size(JSON.stringify(response)) > MAX_TOOL_RESULT_BYTES) {
-      response.diagnostics.pop();
-      break;
-    }
   }
   response.truncated = response.diagnostics.length < findings.length;
   return response;
-}
-
-export function checkToolFailure(code: Parameters<typeof makeFailure>[1], message: string): CapabilityResult {
-  return makeFailure("check", code, message);
-}
-
-export function serializeToolResult(result: CheckTemplateResponse | CapabilityResult): string {
-  return JSON.stringify(result);
-}
-
-function utf8Size(value: string): number {
-  return new TextEncoder().encode(value).byteLength;
 }
