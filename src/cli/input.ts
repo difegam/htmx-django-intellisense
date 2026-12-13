@@ -4,7 +4,7 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 
 import type { ErrorCode } from "../capabilities/contracts.js";
-import { MAX_CAPABILITY_INPUT_BYTES } from "../capabilities/limits.js";
+import { INPUT_LIMIT_LABEL, MAX_CAPABILITY_INPUT_BYTES } from "../capabilities/limits.js";
 
 const CHUNK_BYTES = 64 * 1024;
 
@@ -59,7 +59,7 @@ class BoundedInput {
   push(chunk: Buffer): void {
     this.total += chunk.byteLength;
     if (this.total > MAX_CAPABILITY_INPUT_BYTES) {
-      throw new CliInputError("INPUT_TOO_LARGE", "Input exceeds the 2 MiB limit.");
+      throw new CliInputError("INPUT_TOO_LARGE", `Input exceeds the ${INPUT_LIMIT_LABEL} limit.`);
     }
     this.chunks.push(chunk);
   }

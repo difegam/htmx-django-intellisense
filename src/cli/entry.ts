@@ -4,7 +4,7 @@ import path from "node:path";
 import { loadCatalog } from "../catalog.js";
 import { makeFailure } from "../capabilities/contracts.js";
 import { isJsonRequested, runCli } from "./command.js";
-import { renderJson } from "./render.js";
+import { renderHuman, renderJson } from "./render.js";
 
 interface CliPackageManifest {
   version: string;
@@ -17,16 +17,13 @@ async function main(): Promise<number> {
   ) as CliPackageManifest;
   const controller = new AbortController();
   let signalExit: 0 | 130 | 143 = 0;
-  const interrupt = () => {
-    signalExit = 130;
+  const onSignal = (code: 130 | 143) => () => {
+    signalExit = code;
     controller.abort();
     process.stdin.destroy();
   };
-  const terminate = () => {
-    signalExit = 143;
-    controller.abort();
-    process.stdin.destroy();
-  };
+  const interrupt = onSignal(130);
+  const terminate = onSignal(143);
   process.once("SIGINT", interrupt);
   process.once("SIGTERM", terminate);
   try {
@@ -52,7 +49,7 @@ async function main(): Promise<number> {
       "The bundled HTMX catalog could not be loaded.",
     );
     if (json) process.stdout.write(renderJson(failure).text);
-    else process.stderr.write("Error [CATALOG_UNAVAILABLE]: The bundled HTMX catalog could not be loaded.\n");
+    else process.stderr.write(renderHuman(failure).text);
     return 2;
   } finally {
     process.removeListener("SIGINT", interrupt);

@@ -2,15 +2,18 @@ import assert from "node:assert/strict";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { readFileSync } from "node:fs";
-import test from "node:test";
+import test, { type TestContext } from "node:test";
 
-import { CatalogIndex, type CatalogData } from "../catalog.js";
+import { loadCatalog } from "../catalog.js";
 import { runCli } from "../cli/command.js";
 
-const catalog = new CatalogIndex(
-  JSON.parse(readFileSync(path.resolve(__dirname, "../../htmx.catalog.json"), "utf8")) as CatalogData,
-);
+const catalog = loadCatalog(path.resolve(__dirname, "../../htmx.catalog.json"));
+
+async function tempRoot(t: TestContext, prefix: string): Promise<string> {
+  const root = await mkdtemp(path.join(os.tmpdir(), prefix));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  return root;
+}
 
 async function invoke(argv: string[], cwd = process.cwd(), stdinText = "") {
   const stdout: string[] = [];
@@ -34,8 +37,7 @@ async function invoke(argv: string[], cwd = process.cwd(), stdinText = "") {
 }
 
 test("checks file and stdin and looks up catalog entries", async (t) => {
-  const root = await mkdtemp(path.join(os.tmpdir(), "htmx-cli-command-"));
-  t.after(() => rm(root, { recursive: true, force: true }));
+  const root = await tempRoot(t, "htmx-cli-command-");
   await writeFile(path.join(root, "template.html"), `<form hx-methd="post"></form>`);
   const file = await invoke(["check", "template.html", "--json"], root);
   assert.equal(file.code, 1);
@@ -53,8 +55,7 @@ test("checks file and stdin and looks up catalog entries", async (t) => {
 });
 
 test("defaults file checks to Django templates and requires a language for stdin", async (t) => {
-  const root = await mkdtemp(path.join(os.tmpdir(), "htmx-cli-language-"));
-  t.after(() => rm(root, { recursive: true, force: true }));
+  const root = await tempRoot(t, "htmx-cli-language-");
   await writeFile(path.join(root, "template.html"), `{% partial missing %}`);
 
   const file = await invoke(["check", "template.html", "--json"], root);
@@ -86,8 +87,7 @@ test("invalid options, missing inputs and conflicting paths produce safe failure
 });
 
 test("-- delimiter permits leading-dash paths and payload text does not select JSON mode", async (t) => {
-  const root = await mkdtemp(path.join(os.tmpdir(), "htmx-cli-command-"));
-  t.after(() => rm(root, { recursive: true, force: true }));
+  const root = await tempRoot(t, "htmx-cli-command-");
   await writeFile(path.join(root, "--json"), `<div></div>`);
   const result = await invoke(["check", "--", "--json"], root);
   assert.equal(result.code, 0);
@@ -97,21 +97,13 @@ test("-- delimiter permits leading-dash paths and payload text does not select J
 
 test("--fail-on controls status; help and version stay human", async () => {
   const hint = `<div hx-status=""></div>`;
-  assert.equal(
-    (await invoke(["check", "--stdin", "--language", "html", "--htmx-version", "2"], process.cwd(), hint))
-      .code,
-    0,
-  );
-  assert.equal(
-    (
-      await invoke(
-        ["check", "--stdin", "--language", "html", "--htmx-version", "2", "--fail-on", "hint"],
-        process.cwd(),
-        hint,
-      )
-    ).code,
-    1,
-  );
+  const stdinCheck = ["check", "--stdin", "--language", "html", "--htmx-version", "2"];
+  for (const [extra, code] of [
+    [[], 0],
+    [["--fail-on", "hint"], 1],
+  ] as const) {
+    assert.equal((await invoke([...stdinCheck, ...extra], process.cwd(), hint)).code, code);
+  }
   const help = await invoke(["--help", "--json"]);
   assert.equal(help.code, 0);
   assert.match(help.stdout, /Usage:/);
@@ -127,8 +119,7 @@ test("oversized rendered output returns an output failure with exit code 2", asy
 });
 
 test("human mode writes results to stdout and failures to stderr", async (t) => {
-  const root = await mkdtemp(path.join(os.tmpdir(), "htmx-cli-streams-"));
-  t.after(() => rm(root, { recursive: true, force: true }));
+  const root = await tempRoot(t, "htmx-cli-streams-");
   await writeFile(path.join(root, "quoted.html"), `<div hx-bad='"code":"OUTPUT_TOO_LARGE"'></div>`);
   const quoted = await invoke(["check", "quoted.html", "--language", "html"], root);
   assert.equal(quoted.code, 1);

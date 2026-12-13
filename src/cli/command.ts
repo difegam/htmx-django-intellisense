@@ -5,7 +5,6 @@ import {
   SeveritySchema,
   makeFailure,
   type CapabilityResult,
-  type ErrorCode,
   type Operation,
 } from "../capabilities/contracts.js";
 import { checkExitCode, checkTemplate, lookupAttribute } from "../capabilities/operations.js";
@@ -20,18 +19,9 @@ export interface CliIO {
   signal: AbortSignal;
 }
 
-function safeFailure(operation: Operation, code: ErrorCode, message: string): CapabilityResult {
-  return makeFailure(operation, code, message);
-}
-
 export function isJsonRequested(argv: readonly string[]): boolean {
   const delimiter = argv.indexOf("--");
   return argv.slice(0, delimiter < 0 ? argv.length : delimiter).includes("--json");
-}
-
-function errorCode(error: unknown): ErrorCode {
-  if (error instanceof CliInputError) return error.code;
-  return "INTERNAL_ERROR";
 }
 
 export async function runCli(
@@ -42,17 +32,16 @@ export async function runCli(
 ): Promise<number> {
   const jsonRequested = isJsonRequested(argv);
   let resultCode = 0;
-  let completed = false;
   let parserOutput = "";
   let parserError = "";
   let operation: Operation = "unknown";
+  /** Writes one result; any failure or overflow exits 2 unless a more specific code was already set. */
   const emit = (result: CapabilityResult, sourceText?: string): void => {
-    const json = jsonRequested;
-    const rendered = json ? renderJson(result) : renderHuman(result, sourceText);
-    if (rendered.overflow) resultCode = 2;
-    // JSON mode keeps one envelope on stdout; human mode sends failures to stderr (https://clig.dev/#the-basics).
+    const rendered = jsonRequested ? renderJson(result) : renderHuman(result, sourceText);
     const failed = rendered.overflow || !result.ok;
-    if (json || !failed) io.stdout(rendered.text);
+    if (failed && resultCode < 2) resultCode = 2;
+    // JSON mode keeps one envelope on stdout; human mode sends failures to stderr (https://clig.dev/#the-basics).
+    if (jsonRequested || !failed) io.stdout(rendered.text);
     else io.stderr(rendered.text);
   };
 
@@ -98,56 +87,36 @@ export async function runCli(
         .choices(SeveritySchema.options)
         .default("warning"),
     );
+  // Commander's `.choices()` rejects invalid option values before an action runs, so the schemas only narrow types.
   check.action(async (file: string | undefined, options: Record<string, unknown>) => {
     operation = "check";
-    completed = true;
-    const mode = HtmxVersionModeSchema.safeParse(options.htmxVersion);
-    const failOn = SeveritySchema.safeParse(options.failOn);
     const useStdin = options.stdin === true;
-    if (
-      (file !== undefined && useStdin) ||
-      (file === undefined && !useStdin) ||
-      (options.root !== undefined && (file === undefined || useStdin))
-    ) {
-      const failure = safeFailure(
-        "check",
-        "INVALID_ARGUMENT",
-        file === undefined && !useStdin
-          ? "Provide one file or use --stdin."
-          : "Use either one file or standard input; --root requires a file.",
-      );
-      resultCode = 2;
-      emit(failure);
-      return;
-    }
+    const invalidArgument = (message: string) => emit(makeFailure("check", "INVALID_ARGUMENT", message));
+    if (file === undefined && !useStdin) return invalidArgument("Provide one file or use --stdin.");
+    if (file !== undefined && useStdin) return invalidArgument("Use either one file or standard input.");
+    if (options.root !== undefined && useStdin) return invalidArgument("--root requires a file.");
     if (useStdin && options.language === undefined) {
-      resultCode = 2;
-      emit(safeFailure("check", "INVALID_ARGUMENT", "--language is required when reading from stdin."));
-      return;
+      return invalidArgument("--language is required when reading from stdin.");
     }
-    const language = LanguageIdSchema.safeParse(
-      options.language ?? (file === undefined ? undefined : "django-html"),
-    );
-    if (!mode.success || !language.success || !failOn.success) {
-      resultCode = 2;
-      emit(safeFailure("check", "INVALID_ARGUMENT", "Invalid HTMX version, language, or fail-on severity."));
-      return;
-    }
+    const mode = HtmxVersionModeSchema.parse(options.htmxVersion);
+    const failOn = SeveritySchema.parse(options.failOn);
+    const languageId = LanguageIdSchema.parse(options.language ?? "django-html");
     try {
       const source =
         file === undefined
           ? await readStdinInput(io.stdin, io.signal)
           : await readFileInput(file, typeof options.root === "string" ? options.root : io.cwd, io.signal);
-      const result = checkTemplate({ ...source, languageId: language.data, mode: mode.data }, catalog);
-      resultCode = checkExitCode(result, failOn.data);
+      const result = checkTemplate({ ...source, languageId, mode }, catalog);
+      resultCode = checkExitCode(result, failOn);
       emit(result, source.text);
     } catch (error) {
-      resultCode = error instanceof CliInputError && error.code === "CANCELLED" ? 130 : 2;
+      const inputError = error instanceof CliInputError ? error : undefined;
+      if (inputError?.code === "CANCELLED") resultCode = 130;
       emit(
-        safeFailure(
+        makeFailure(
           "check",
-          errorCode(error),
-          error instanceof CliInputError ? error.message : "The template check failed.",
+          inputError?.code ?? "INTERNAL_ERROR",
+          inputError?.message ?? "The template check failed.",
         ),
       );
     }
@@ -160,16 +129,7 @@ export async function runCli(
     .addOption(htmxVersionOption());
   catalogCommand.action((query: string, options: Record<string, unknown>) => {
     operation = "catalog";
-    completed = true;
-    const mode = HtmxVersionModeSchema.safeParse(options.htmxVersion);
-    if (!mode.success) {
-      resultCode = 2;
-      emit(safeFailure("catalog", "INVALID_ARGUMENT", "Invalid HTMX version."));
-      return;
-    }
-    const result = lookupAttribute({ query, mode: mode.data }, catalog);
-    resultCode = result.ok ? 0 : 2;
-    emit(result);
+    emit(lookupAttribute({ query, mode: HtmxVersionModeSchema.parse(options.htmxVersion) }, catalog));
   });
 
   try {
@@ -186,14 +146,14 @@ export async function runCli(
         .replace(/\s+/g, " ")
         .trim()
         .replace(/^error:\s*/i, "");
-      emit(safeFailure(operation, "INVALID_ARGUMENT", message || "Invalid command arguments."));
+      emit(makeFailure(operation, "INVALID_ARGUMENT", message || "Invalid command arguments."));
       return 2;
     }
-    emit(safeFailure(operation, "INTERNAL_ERROR", "The CLI command could not be completed."));
+    emit(makeFailure(operation, "INTERNAL_ERROR", "The CLI command could not be completed."));
     return 2;
   }
-  if (!completed) {
-    emit(safeFailure("unknown", "INVALID_ARGUMENT", "Choose a command: check or catalog."));
+  if (operation === "unknown") {
+    emit(makeFailure("unknown", "INVALID_ARGUMENT", "Choose a command: check or catalog."));
     return 2;
   }
   return resultCode;

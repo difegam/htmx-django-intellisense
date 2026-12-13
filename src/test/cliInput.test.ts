@@ -3,16 +3,21 @@ import { mkdtemp, mkdir, realpath, rm, symlink, writeFile } from "node:fs/promis
 import { execFileSync } from "node:child_process";
 import os from "node:os";
 import path from "node:path";
-import test from "node:test";
+import test, { type TestContext } from "node:test";
 
 import { MAX_CAPABILITY_INPUT_BYTES } from "../capabilities/limits.js";
 import { readFileInput, readStdinInput } from "../cli/input.js";
 
+async function tempRoot(t: TestContext, prefix: string): Promise<string> {
+  const root = await mkdtemp(path.join(os.tmpdir(), prefix));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  return root;
+}
+
 const controller = () => new AbortController().signal;
 
 test("reads a canonical in-root file and allows an explicit root", async (t) => {
-  const root = await mkdtemp(path.join(os.tmpdir(), "htmx-cli-input-"));
-  t.after(() => rm(root, { recursive: true, force: true }));
+  const root = await tempRoot(t, "htmx-cli-input-");
   const file = path.join(root, "template.html");
   await writeFile(file, "<div></div>");
   const result = await readFileInput("template.html", root, controller());
@@ -21,11 +26,8 @@ test("reads a canonical in-root file and allows an explicit root", async (t) => 
 });
 
 test("rejects traversal, symlink escapes, directories, missing and invalid UTF-8", async (t) => {
-  const root = await mkdtemp(path.join(os.tmpdir(), "htmx-cli-input-"));
-  const outside = await mkdtemp(path.join(os.tmpdir(), "htmx-cli-outside-"));
-  t.after(async () =>
-    Promise.all([rm(root, { recursive: true, force: true }), rm(outside, { recursive: true, force: true })]),
-  );
+  const root = await tempRoot(t, "htmx-cli-input-");
+  const outside = await tempRoot(t, "htmx-cli-outside-");
   await writeFile(path.join(outside, "secret.html"), "secret");
   await symlink(path.join(outside, "secret.html"), path.join(root, "escape.html"));
   await mkdir(path.join(root, "folder"));
@@ -40,15 +42,13 @@ test("rejects traversal, symlink escapes, directories, missing and invalid UTF-8
 
 test("rejects named pipes without blocking", async (t) => {
   if (process.platform === "win32") return t.skip("mkfifo is not available on Windows");
-  const root = await mkdtemp(path.join(os.tmpdir(), "htmx-cli-input-"));
-  t.after(() => rm(root, { recursive: true, force: true }));
+  const root = await tempRoot(t, "htmx-cli-input-");
   execFileSync("mkfifo", [path.join(root, "template.html")]);
   await assert.rejects(readFileInput("template.html", root, controller()), { code: "ACCESS_DENIED" });
 });
 
 test("rejects an oversized file, empty file is valid, and pre-aborted reads cancel", async (t) => {
-  const root = await mkdtemp(path.join(os.tmpdir(), "htmx-cli-input-"));
-  t.after(() => rm(root, { recursive: true, force: true }));
+  const root = await tempRoot(t, "htmx-cli-input-");
   await writeFile(path.join(root, "empty.html"), "");
   await writeFile(path.join(root, "large.html"), Buffer.alloc(MAX_CAPABILITY_INPUT_BYTES + 1));
   assert.equal((await readFileInput("empty.html", root, controller())).text, "");

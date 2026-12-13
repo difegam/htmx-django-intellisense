@@ -22,6 +22,14 @@ const checkResult: CapabilityResult = {
   ],
 };
 
+const huge: CapabilityResult = {
+  ...checkResult,
+  diagnostics: Array.from({ length: 60_000 }, () => ({
+    ...checkResult.diagnostics[0]!,
+    message: "x".repeat(80),
+  })),
+};
+
 test("JSON output is a single versioned envelope with no decoration", () => {
   assert.deepEqual(renderJson(checkResult), { text: `${JSON.stringify(checkResult)}\n`, overflow: false });
 });
@@ -34,13 +42,6 @@ test("human output uses one-based coordinates and escapes terminal control seque
 });
 
 test("over-budget JSON output returns a small output error envelope", () => {
-  const huge: CapabilityResult = {
-    ...checkResult,
-    diagnostics: Array.from({ length: 60_000 }, () => ({
-      ...checkResult.diagnostics[0]!,
-      message: "x".repeat(80),
-    })),
-  };
   const { text: output, overflow } = renderJson(huge);
   assert.equal(overflow, true);
   assert.ok(Buffer.byteLength(output) < 200);
@@ -48,13 +49,6 @@ test("over-budget JSON output returns a small output error envelope", () => {
 });
 
 test("over-budget human output returns a plain-text output error", () => {
-  const huge: CapabilityResult = {
-    ...checkResult,
-    diagnostics: Array.from({ length: 60_000 }, () => ({
-      ...checkResult.diagnostics[0]!,
-      message: "x".repeat(80),
-    })),
-  };
   const { text: output, overflow } = renderHuman(huge, "x".repeat(1_000));
   assert.equal(overflow, true);
   assert.ok(Buffer.byteLength(output) < 200);

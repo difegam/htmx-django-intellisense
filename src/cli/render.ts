@@ -4,8 +4,9 @@ import {
   type CapabilityResult,
   type ErrorCode,
 } from "../capabilities/contracts.js";
+import { utf8ByteLength } from "../capabilities/limits.js";
 
-export const MAX_OUTPUT_BYTES = 4 * 1024 * 1024;
+const MAX_OUTPUT_BYTES = 4 * 1024 * 1024;
 
 /** Rendered text plus whether the original result was replaced by an `OUTPUT_TOO_LARGE` failure. */
 export interface RenderedOutput {
@@ -14,7 +15,7 @@ export interface RenderedOutput {
 }
 
 function withinBudget(text: string): boolean {
-  return Buffer.byteLength(text, "utf8") <= MAX_OUTPUT_BYTES;
+  return utf8ByteLength(text) <= MAX_OUTPUT_BYTES;
 }
 
 const OVERFLOW_MESSAGE = "Output exceeds the 4 MiB limit.";
@@ -58,54 +59,41 @@ function findingsSummary(diagnostics: readonly CapabilityDiagnostic[]): string {
   return `${plural(diagnostics.length, "finding")} (${plural(warnings, "warning")}, ${plural(hints, "hint")}).`;
 }
 
-export function renderHuman(result: CapabilityResult, sourceText?: string): RenderedOutput {
-  if (!result.ok) {
-    const output = errorText(result.error.code, result.error.message);
-    return withinBudget(output) ? { text: output, overflow: false } : HUMAN_OVERFLOW;
-  }
+function humanText(result: CapabilityResult, sourceText?: string): string {
+  if (!result.ok) return errorText(result.error.code, result.error.message);
   if (result.operation === "catalog") {
-    const output =
+    return (
       [
         `${result.entry.displayName} (${result.entry.versions.join(", ")})`,
         result.entry.description,
         `Mode ${result.mode}: ${result.supportedInMode ? "supported" : "not supported"}`,
         ...Object.entries(result.entry.documentation).map(([version, url]) => `HTMX ${version}: ${url}`),
-      ].join("\n") + "\n";
-    return withinBudget(output) ? { text: output, overflow: false } : HUMAN_OVERFLOW;
+      ].join("\n") + "\n"
+    );
   }
 
-  const lines: string[] = [];
-  let outputBytes = 0;
-  const addLine = (line: string): boolean => {
-    const escaped = escapeTerminal(line);
-    outputBytes += Buffer.byteLength(escaped, "utf8") + 1;
-    if (outputBytes > MAX_OUTPUT_BYTES) return false;
-    lines.push(escaped);
-    return true;
-  };
-  if (!addLine(`Checked ${result.source.identity} (HTMX ${result.mode}).`)) return HUMAN_OVERFLOW;
+  const lines = [`Checked ${result.source.identity} (HTMX ${result.mode}).`];
   if (result.diagnostics.length === 0) {
-    addLine("No HTMX issues found.");
+    lines.push("No HTMX issues found.");
   } else {
     const sourceLines = sourceText?.split(/\r\n|\r|\n/);
     for (const diagnostic of result.diagnostics) {
       const { line, character } = diagnostic.range.start;
-      if (
-        !addLine(
-          `${line + 1}:${character + 1} ${diagnostic.severity} [${diagnostic.code}] ${diagnostic.message}`,
-        )
-      ) {
-        return HUMAN_OVERFLOW;
-      }
+      lines.push(
+        `${line + 1}:${character + 1} ${diagnostic.severity} [${diagnostic.code}] ${diagnostic.message}`,
+      );
       const sourceLine = sourceLines?.[line];
       if (sourceLine !== undefined) {
         const excerpt = sourceLine.slice(0, 200);
-        if (!addLine(`  > ${excerpt}${sourceLine.length > excerpt.length ? "…" : ""}`)) {
-          return HUMAN_OVERFLOW;
-        }
+        lines.push(`  > ${excerpt}${sourceLine.length > excerpt.length ? "…" : ""}`);
       }
     }
-    if (!addLine(findingsSummary(result.diagnostics))) return HUMAN_OVERFLOW;
+    lines.push(findingsSummary(result.diagnostics));
   }
-  return { text: `${lines.join("\n")}\n`, overflow: false };
+  return `${lines.map(escapeTerminal).join("\n")}\n`;
+}
+
+export function renderHuman(result: CapabilityResult, sourceText?: string): RenderedOutput {
+  const output = humanText(result, sourceText);
+  return withinBudget(output) ? { text: output, overflow: false } : HUMAN_OVERFLOW;
 }
