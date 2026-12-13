@@ -1,6 +1,8 @@
 .vscode/**
 .vscode-test/**
 .superpowers/**
+.agents/**
+skills-lock.json
 src/**
 scripts/**
 .gitignore

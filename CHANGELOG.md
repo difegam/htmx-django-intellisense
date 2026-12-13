@@ -5,6 +5,8 @@ The project follows [Keep a Changelog](https://keepachangelog.com/) conventions 
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-13
+
 ### Added
 
 - Ctrl/Cmd+click and Go to Definition on the template path in `template.html#partial` references (Django `include` tags and Python) open the template file.
@@ -15,6 +17,13 @@ The project follows [Keep a Changelog](https://keepachangelog.com/) conventions 
 ### Changed
 
 - Template cache invalidation is now scoped to the affected cache: content edits clear only the resolved-partial cache, file create/delete events clear the template list cache, and Find References and Rename skip the by-name template search when the source file already covers the definition.
+- Removed the Marketplace Preview badge for the official stable release.
+- Bumped the pinned HTMX 4 version from `4.0.0` to `4.0.2` in the offline catalog.
+- Updated dependencies, including security fixes in the packaging toolchain.
+
+### Fixed
+
+- Excluded agent development skills and their lockfile from the packaged extension.
 
 ## [0.2.0] - 2026-10-09
 
