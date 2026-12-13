@@ -69,8 +69,8 @@ test("packed CLI runs outside the checkout with only packaged resources", async 
     assert.equal(catalogError.status, 2);
     assert.equal(JSON.parse(catalogError.stdout).error.code, "CATALOG_UNAVAILABLE");
     const delimiter = invoke(["check", "--", "--json"]);
-    assert.match(delimiter.stdout, /The bundled HTMX catalog could not be loaded/);
-    assert.ok(!delimiter.stdout.startsWith("{"));
+    assert.match(delimiter.stderr, /The bundled HTMX catalog could not be loaded/);
+    assert.equal(delimiter.stdout, "");
   } finally {
     await rename(unavailableCatalog, catalogFile);
   }

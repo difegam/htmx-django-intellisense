@@ -1,17 +1,30 @@
-import { makeFailure, type CapabilityResult } from "../capabilities/contracts.js";
+import { makeFailure, type CapabilityResult, type ErrorCode } from "../capabilities/contracts.js";
 
 export const MAX_OUTPUT_BYTES = 4 * 1024 * 1024;
+
+/** Rendered text plus whether the original result was replaced by an `OUTPUT_TOO_LARGE` failure. */
+export interface RenderedOutput {
+  text: string;
+  overflow: boolean;
+}
+
+function withinBudget(text: string): boolean {
+  return Buffer.byteLength(text, "utf8") <= MAX_OUTPUT_BYTES;
+}
+
+const OVERFLOW_MESSAGE = "Output exceeds the 4 MiB limit.";
 
 function safeJson(result: CapabilityResult): string {
   return `${JSON.stringify(result)}\n`;
 }
 
-export function renderJson(result: CapabilityResult): string {
+export function renderJson(result: CapabilityResult): RenderedOutput {
   const output = safeJson(result);
-  if (Buffer.byteLength(output, "utf8") <= MAX_OUTPUT_BYTES) return output;
-  return safeJson(
-    makeFailure(result.operation, "OUTPUT_TOO_LARGE", "Serialized output exceeds the 4 MiB limit."),
-  );
+  if (withinBudget(output)) return { text: output, overflow: false };
+  return {
+    text: safeJson(makeFailure(result.operation, "OUTPUT_TOO_LARGE", OVERFLOW_MESSAGE)),
+    overflow: true,
+  };
 }
 
 function escapeTerminal(text: string): string {
@@ -21,17 +34,19 @@ function escapeTerminal(text: string): string {
   });
 }
 
-function errorText(result: Extract<CapabilityResult, { ok: false }>): string {
-  return `Error [${result.error.code}]: ${escapeTerminal(result.error.message)}\n`;
+function errorText(code: ErrorCode, message: string): string {
+  return `Error [${code}]: ${escapeTerminal(message)}\n`;
 }
 
-export function renderHuman(result: CapabilityResult, sourceText?: string): string {
+const HUMAN_OVERFLOW: RenderedOutput = {
+  text: errorText("OUTPUT_TOO_LARGE", OVERFLOW_MESSAGE),
+  overflow: true,
+};
+
+export function renderHuman(result: CapabilityResult, sourceText?: string): RenderedOutput {
   if (!result.ok) {
-    const output = errorText(result);
-    if (Buffer.byteLength(output, "utf8") <= MAX_OUTPUT_BYTES) return output;
-    return safeJson(
-      makeFailure(result.operation, "OUTPUT_TOO_LARGE", "Rendered output exceeds the 4 MiB limit."),
-    );
+    const output = errorText(result.error.code, result.error.message);
+    return withinBudget(output) ? { text: output, overflow: false } : HUMAN_OVERFLOW;
   }
   if (result.operation === "catalog") {
     const output =
@@ -41,8 +56,7 @@ export function renderHuman(result: CapabilityResult, sourceText?: string): stri
         `Mode ${result.mode}: ${result.supportedInMode ? "supported" : "not supported"}`,
         ...Object.entries(result.entry.documentation).map(([version, url]) => `HTMX ${version}: ${url}`),
       ].join("\n") + "\n";
-    if (Buffer.byteLength(output, "utf8") <= MAX_OUTPUT_BYTES) return output;
-    return safeJson(makeFailure("catalog", "OUTPUT_TOO_LARGE", "Rendered output exceeds the 4 MiB limit."));
+    return withinBudget(output) ? { text: output, overflow: false } : HUMAN_OVERFLOW;
   }
 
   const lines: string[] = [];
@@ -54,9 +68,7 @@ export function renderHuman(result: CapabilityResult, sourceText?: string): stri
     lines.push(escaped);
     return true;
   };
-  if (!addLine(`Checked ${result.source.identity} (HTMX ${result.mode}).`)) {
-    return safeJson(makeFailure("check", "OUTPUT_TOO_LARGE", "Rendered output exceeds the 4 MiB limit."));
-  }
+  if (!addLine(`Checked ${result.source.identity} (HTMX ${result.mode}).`)) return HUMAN_OVERFLOW;
   if (result.diagnostics.length === 0) {
     addLine("No HTMX issues found.");
   } else {
@@ -68,18 +80,16 @@ export function renderHuman(result: CapabilityResult, sourceText?: string): stri
           `${line + 1}:${character + 1} ${diagnostic.severity} [${diagnostic.code}] ${diagnostic.message}`,
         )
       ) {
-        return safeJson(makeFailure("check", "OUTPUT_TOO_LARGE", "Rendered output exceeds the 4 MiB limit."));
+        return HUMAN_OVERFLOW;
       }
       const sourceLine = sourceLines?.[line];
       if (sourceLine !== undefined) {
         const excerpt = sourceLine.slice(0, 200);
         if (!addLine(`  > ${excerpt}${sourceLine.length > excerpt.length ? "…" : ""}`)) {
-          return safeJson(
-            makeFailure("check", "OUTPUT_TOO_LARGE", "Rendered output exceeds the 4 MiB limit."),
-          );
+          return HUMAN_OVERFLOW;
         }
       }
     }
   }
-  return `${lines.join("\n")}\n`;
+  return { text: `${lines.join("\n")}\n`, overflow: false };
 }

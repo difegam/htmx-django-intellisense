@@ -51,11 +51,8 @@ async function main(): Promise<number> {
       "CATALOG_UNAVAILABLE",
       "The bundled HTMX catalog could not be loaded.",
     );
-    process.stdout.write(
-      json
-        ? renderJson(failure)
-        : "Error [CATALOG_UNAVAILABLE]: The bundled HTMX catalog could not be loaded.\n",
-    );
+    if (json) process.stdout.write(renderJson(failure).text);
+    else process.stderr.write("Error [CATALOG_UNAVAILABLE]: The bundled HTMX catalog could not be loaded.\n");
     return 2;
   } finally {
     process.removeListener("SIGINT", interrupt);

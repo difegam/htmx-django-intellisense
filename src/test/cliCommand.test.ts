@@ -122,3 +122,23 @@ test("oversized rendered output returns an output failure with exit code 2", asy
   assert.equal(result.code, 2);
   assert.equal(JSON.parse(result.stdout).error.code, "OUTPUT_TOO_LARGE");
 });
+
+test("human mode writes results to stdout and failures to stderr", async (t) => {
+  const root = await mkdtemp(path.join(os.tmpdir(), "htmx-cli-streams-"));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  await writeFile(path.join(root, "quoted.html"), `<div hx-bad='"code":"OUTPUT_TOO_LARGE"'></div>`);
+  const quoted = await invoke(["check", "quoted.html", "--language", "html"], root);
+  assert.equal(quoted.code, 1);
+  assert.match(quoted.stdout, /OUTPUT_TOO_LARGE/);
+  assert.equal(quoted.stderr, "");
+
+  const missing = await invoke(["check", "missing.html"], root);
+  assert.equal(missing.code, 2);
+  assert.equal(missing.stdout, "");
+  assert.match(missing.stderr, /^Error \[FILE_NOT_FOUND\]/);
+
+  const huge = await invoke(["check", "--stdin", "--language", "html"], root, "<i hx-bad>".repeat(60_000));
+  assert.equal(huge.code, 2);
+  assert.equal(huge.stdout, "");
+  assert.match(huge.stderr, /^Error \[OUTPUT_TOO_LARGE\]/);
+});

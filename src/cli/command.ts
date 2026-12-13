@@ -49,11 +49,14 @@ export async function runCli(
   let parserOutput = "";
   let parserError = "";
   let operation: "check" | "catalog" | "unknown" = "unknown";
-  const emit = (result: CapabilityResult, sourceText?: string, forceHuman = false): void => {
-    const json = jsonRequested && !forceHuman;
-    const output = json ? renderJson(result) : renderHuman(result, sourceText);
-    if (output.includes('"code":"OUTPUT_TOO_LARGE"')) resultCode = 2;
-    io.stdout(output);
+  const emit = (result: CapabilityResult, sourceText?: string): void => {
+    const json = jsonRequested;
+    const rendered = json ? renderJson(result) : renderHuman(result, sourceText);
+    if (rendered.overflow) resultCode = 2;
+    // JSON mode keeps one envelope on stdout; human mode sends failures to stderr (https://clig.dev/#the-basics).
+    const failed = rendered.overflow || !result.ok;
+    if (json || !failed) io.stdout(rendered.text);
+    else io.stderr(rendered.text);
   };
 
   const { Command } = await import("commander");
