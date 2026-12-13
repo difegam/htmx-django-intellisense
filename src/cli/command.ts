@@ -2,10 +2,11 @@ import type { CatalogIndex } from "../catalog.js";
 import {
   HtmxVersionModeSchema,
   LanguageIdSchema,
-  SeverityThresholdSchema,
+  SeveritySchema,
   makeFailure,
   type CapabilityResult,
   type ErrorCode,
+  type Operation,
 } from "../capabilities/contracts.js";
 import { checkExitCode, checkTemplate, lookupAttribute } from "../capabilities/operations.js";
 import { CliInputError, readFileInput, readStdinInput } from "./input.js";
@@ -19,11 +20,7 @@ export interface CliIO {
   signal: AbortSignal;
 }
 
-function safeFailure(
-  operation: "check" | "catalog" | "unknown",
-  code: ErrorCode,
-  message: string,
-): CapabilityResult {
+function safeFailure(operation: Operation, code: ErrorCode, message: string): CapabilityResult {
   return makeFailure(operation, code, message);
 }
 
@@ -48,7 +45,7 @@ export async function runCli(
   let completed = false;
   let parserOutput = "";
   let parserError = "";
-  let operation: "check" | "catalog" | "unknown" = "unknown";
+  let operation: Operation = "unknown";
   const emit = (result: CapabilityResult, sourceText?: string): void => {
     const json = jsonRequested;
     const rendered = json ? renderJson(result) : renderHuman(result, sourceText);
@@ -59,7 +56,11 @@ export async function runCli(
     else io.stderr(rendered.text);
   };
 
-  const { Command } = await import("commander");
+  const { Command, Option } = await import("commander");
+  const htmxVersionOption = () =>
+    new Option("--htmx-version <mode>", "HTMX version mode")
+      .choices(HtmxVersionModeSchema.options)
+      .default("compatible");
   const program = new Command();
   program
     .name("htmx-django")
@@ -85,14 +86,23 @@ export async function runCli(
     .argument("[file]")
     .option("--stdin", "Read template text from standard input")
     .option("--root <directory>", "Limit file reads to this root directory")
-    .option("--mode <mode>", "HTMX mode", "compatible")
-    .option("--language <language>", "Template language (file default: django-html; required for stdin)")
-    .option("--threshold <threshold>", "Fail at warning or hint severity", "warning");
+    .addOption(htmxVersionOption())
+    .addOption(
+      new Option(
+        "--language <language>",
+        "Template language (file default: django-html; required for stdin)",
+      ).choices(LanguageIdSchema.options),
+    )
+    .addOption(
+      new Option("--fail-on <severity>", "Lowest severity that fails the check")
+        .choices(SeveritySchema.options)
+        .default("warning"),
+    );
   check.action(async (file: string | undefined, options: Record<string, unknown>) => {
     operation = "check";
     completed = true;
-    const mode = HtmxVersionModeSchema.safeParse(options.mode);
-    const threshold = SeverityThresholdSchema.safeParse(options.threshold);
+    const mode = HtmxVersionModeSchema.safeParse(options.htmxVersion);
+    const failOn = SeveritySchema.safeParse(options.failOn);
     const useStdin = options.stdin === true;
     if (
       (file !== undefined && useStdin) ||
@@ -118,9 +128,9 @@ export async function runCli(
     const language = LanguageIdSchema.safeParse(
       options.language ?? (file === undefined ? undefined : "django-html"),
     );
-    if (!mode.success || !language.success || !threshold.success) {
+    if (!mode.success || !language.success || !failOn.success) {
       resultCode = 2;
-      emit(safeFailure("check", "INVALID_ARGUMENT", "Invalid mode, language, or threshold."));
+      emit(safeFailure("check", "INVALID_ARGUMENT", "Invalid HTMX version, language, or fail-on severity."));
       return;
     }
     try {
@@ -134,7 +144,7 @@ export async function runCli(
               io.signal,
             );
       const result = checkTemplate({ ...source, languageId: language.data, mode: mode.data }, catalog);
-      resultCode = checkExitCode(result, threshold.data);
+      resultCode = checkExitCode(result, failOn.data);
       emit(result, source.text);
     } catch (error) {
       resultCode = error instanceof CliInputError && error.code === "CANCELLED" ? 130 : 2;
@@ -152,14 +162,14 @@ export async function runCli(
     .command("catalog")
     .description("Look up an HTMX attribute or modifier")
     .argument("<query>")
-    .option("--mode <mode>", "HTMX mode", "compatible");
+    .addOption(htmxVersionOption());
   catalogCommand.action((query: string, options: Record<string, unknown>) => {
     operation = "catalog";
     completed = true;
-    const mode = HtmxVersionModeSchema.safeParse(options.mode);
+    const mode = HtmxVersionModeSchema.safeParse(options.htmxVersion);
     if (!mode.success) {
       resultCode = 2;
-      emit(safeFailure("catalog", "INVALID_ARGUMENT", "Invalid HTMX mode."));
+      emit(safeFailure("catalog", "INVALID_ARGUMENT", "Invalid HTMX version."));
       return;
     }
     const result = lookupAttribute({ query, mode: mode.data }, catalog);

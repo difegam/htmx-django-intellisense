@@ -4,7 +4,11 @@ import type { CatalogIndex, HtmxVersionMode } from "../catalog.js";
 
 export const HtmxVersionModeSchema = z.enum(["compatible", "2", "4"]);
 export const LanguageIdSchema = z.enum(["html", "django-html"]);
-export const SeverityThresholdSchema = z.enum(["warning", "hint"]);
+export const SeveritySchema = z.enum(["warning", "hint"]);
+export const OperationSchema = z.enum(["check", "catalog", "unknown"]);
+export type LanguageId = z.infer<typeof LanguageIdSchema>;
+export type Severity = z.infer<typeof SeveritySchema>;
+export type Operation = z.infer<typeof OperationSchema>;
 export const SourceSchema = z.discriminatedUnion("kind", [
   z.strictObject({ kind: z.literal("file"), identity: z.string().url() }),
   z.strictObject({ kind: z.literal("stdin"), identity: z.literal("stdin") }),
@@ -29,7 +33,7 @@ const RangePositionSchema = z.strictObject({
 });
 const DiagnosticSchema = z.strictObject({
   code: z.string(),
-  severity: z.enum(["warning", "hint"]),
+  severity: SeveritySchema,
   message: z.string(),
   range: z
     .strictObject({ start: RangePositionSchema, end: RangePositionSchema })
@@ -125,7 +129,7 @@ export type ErrorCode = z.infer<typeof ErrorCodeSchema>;
 
 const FailureSchema = z.strictObject({
   schemaVersion: z.literal(1),
-  operation: z.enum(["check", "catalog", "unknown"]),
+  operation: OperationSchema,
   ok: z.literal(false),
   error: z.strictObject({ code: ErrorCodeSchema, message: z.string() }),
 });
@@ -135,7 +139,6 @@ export const CapabilityResultSchema = z.union([CheckSuccessSchema, LookupSuccess
 export type CheckInput = z.infer<typeof CheckInputSchema>;
 export type LookupInput = z.infer<typeof LookupInputSchema>;
 export type CapabilityResult = z.infer<typeof CapabilityResultSchema>;
-export type Operation = "check" | "catalog" | "unknown";
 
 export function makeFailure(operation: Operation, code: ErrorCode, message: string): CapabilityResult {
   return { schemaVersion: 1, operation, ok: false, error: { code, message } };

@@ -68,13 +68,15 @@ test("defaults file checks to Django templates and requires a language for stdin
 
 test("invalid options, missing inputs and conflicting paths produce safe failures", async () => {
   for (const argv of [
-    ["check", "--mode", "3", "--json"],
-    ["check", "--threshold", "info", "--json"],
+    ["check", "--htmx-version", "3", "--json"],
+    ["check", "--fail-on", "info", "--json"],
     ["check", "--json"],
     ["check", "missing.html", "--stdin", "--json"],
     ["check", "file.html", "--root", "somewhere", "--stdin", "--json"],
     ["check", "--not-an-option", "--json"],
     ["missing-command", "--json"],
+    ["check", "x.html", "--language", "jinja", "--json"],
+    ["catalog", "hx-get", "--mode", "2", "--json"],
   ]) {
     const result = await invoke(argv);
     assert.equal(result.code, 2, argv.join(" "));
@@ -93,16 +95,17 @@ test("-- delimiter permits leading-dash paths and payload text does not select J
   assert.doesNotMatch(result.stdout, /"schemaVersion"/);
 });
 
-test("hint and warning thresholds control status; help and version stay human", async () => {
+test("--fail-on controls status; help and version stay human", async () => {
   const hint = `<div hx-status=""></div>`;
   assert.equal(
-    (await invoke(["check", "--stdin", "--language", "html", "--mode", "2"], process.cwd(), hint)).code,
+    (await invoke(["check", "--stdin", "--language", "html", "--htmx-version", "2"], process.cwd(), hint))
+      .code,
     0,
   );
   assert.equal(
     (
       await invoke(
-        ["check", "--stdin", "--language", "html", "--mode", "2", "--threshold", "hint"],
+        ["check", "--stdin", "--language", "html", "--htmx-version", "2", "--fail-on", "hint"],
         process.cwd(),
         hint,
       )

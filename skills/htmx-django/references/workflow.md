@@ -3,7 +3,7 @@
 ## Version and template boundaries
 
 - Read the application's installed Django version, dependency lock, template backend, and existing partial-template setup before choosing template syntax. Django's built-in `{% partialdef %}` and `{% partial %}` tags are available from Django 6.0. Older projects may use `django-template-partials`; verify that package is installed and configured, and use its documentation for the installed version. Do not copy partial syntax from a newer Django project without checking compatibility.
-- Identify the actual HTMX runtime version from the project's dependency or static asset. Use the `htmx-django` checker's matching `--mode` (`2` or `4`) when known; use `compatible` when the project intentionally mixes versions or its version is unknown. The bundled catalog is offline and pinned to the versions reported by `htmx-django catalog` or `check` output; a passing check does not prove that the app's runtime version matches those pins or is current upstream.
+- Identify the actual HTMX runtime version from the project's dependency or static asset. Use the `htmx-django` checker's matching `--htmx-version` (`2` or `4`) when known; use `compatible` when the project intentionally mixes versions or its version is unknown. The bundled catalog is offline and pinned to the versions reported by `htmx-django catalog` or `check` output; a passing check does not prove that the app's runtime version matches those pins or is current upstream.
 - HTMX 2 uses the `HX-Request` request header to identify an HTMX request. HTMX 4 also sends `HX-Request-Type: full|partial` to distinguish a body-level request from a targeted partial request. Check the installed version's official reference before using request headers; do not treat them as a security boundary. If the response changes based on a header, configure `Vary` for that header so caches do not reuse the wrong representation.
 
 ## Django and HTMX behavior
@@ -62,8 +62,8 @@ The Skills CLI discovers `skills/<name>/SKILL.md` directories and installs the s
 
 ```sh
 htmx-django check [file] [--stdin] [--root directory] [--language html|django-html]
-[--mode compatible|2|4] [--threshold warning|hint] [--json]
-htmx-django catalog <attribute-or-modifier> [--mode compatible|2|4] [--json]
+[--htmx-version compatible|2|4] [--fail-on warning|hint] [--json]
+htmx-django catalog <attribute-or-modifier> [--htmx-version compatible|2|4] [--json]
 htmx-django --help
 ```
 
@@ -71,15 +71,15 @@ With no file, `check` reads standard input. `--stdin` makes that choice explicit
 
 ## Result handling
 
-- Exit `0`: no findings at or above the threshold, or a successful catalog lookup.
-- Exit `1`: check found a warning, or a hint when `--threshold hint` is selected.
+- Exit `0`: no findings at or above the `--fail-on` severity, or a successful catalog lookup.
+- Exit `1`: check found a warning, or a hint when `--fail-on hint` is selected.
 - Exit `2`: invalid arguments, inaccessible input, missing catalog entries, or another operation error.
 - Exit `130` or `143`: interrupted by SIGINT or SIGTERM.
 - `--help` and `--version` print human-readable output and return `0`.
 
 JSON mode writes one newline-terminated object to stdout without a banner or ANSI color. `schemaVersion` is `1`. A check result includes `operation: "check"`, `ok`, `mode`, catalog source versions, source identity, and diagnostics. Diagnostic ranges use zero-based lines and UTF-16 code-unit columns; the end is exclusive. Human output uses one-based line and column numbers. `--json` is parsed as an option only before the `--` delimiter and is never inferred from a filename or template contents.
 
-Failures use `ok: false` and an `error` with a stable `code` and safe `message`; they do not include stack traces. Check results include all warnings and hints regardless of threshold; threshold affects only the process exit code.
+Failures use `ok: false` and an `error` with a stable `code` and safe `message`; they do not include stack traces. Check results include all warnings and hints regardless of `--fail-on`, which affects only the process exit code.
 
 ## Input and output limits
 

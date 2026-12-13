@@ -3,7 +3,7 @@ import * as vscode from "vscode";
 import type { CatalogIndex, HtmxVersionMode } from "../catalog.js";
 import { collectTemplateDiagnostics } from "../capabilities/templateDiagnostics.js";
 import { exceedsCapabilityInputLimit } from "../capabilities/limits.js";
-import { HtmxVersionModeSchema, makeFailure } from "../capabilities/contracts.js";
+import { HtmxVersionModeSchema, LanguageIdSchema, makeFailure } from "../capabilities/contracts.js";
 import { getScan } from "../scanCache.js";
 import {
   CHECK_ACTIVE_TEMPLATE_INPUT,
@@ -14,7 +14,6 @@ import {
   serializeToolResult,
 } from "./contracts.js";
 
-const TEMPLATE_LANGUAGES = new Set(["html", "django-html"]);
 const TRUST_FAILURE = "Trust this workspace to check its active template.";
 
 export function createCheckActiveTemplateTool(
@@ -43,9 +42,10 @@ export function createCheckActiveTemplateTool(
       }
 
       const document = vscode.window.activeTextEditor?.document;
+      const language = LanguageIdSchema.safeParse(document?.languageId);
       if (
         document === undefined ||
-        !TEMPLATE_LANGUAGES.has(document.languageId) ||
+        !language.success ||
         (document.uri.scheme !== "file" && document.uri.scheme !== "vscode-remote") ||
         vscode.workspace.getWorkspaceFolder(document.uri) === undefined
       ) {
@@ -76,7 +76,7 @@ export function createCheckActiveTemplateTool(
       // Capture all live editor metadata synchronously so the scan describes one buffer revision.
       const text = document.getText();
       const revision = {
-        languageId: document.languageId as "html" | "django-html",
+        languageId: language.data,
         version: document.version,
         dirty: document.isDirty,
       };

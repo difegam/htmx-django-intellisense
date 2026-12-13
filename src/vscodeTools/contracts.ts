@@ -6,6 +6,7 @@ import {
   makeFailure,
   type CapabilityDiagnostic,
   type CapabilityResult,
+  type LanguageId,
 } from "../capabilities/contracts.js";
 
 export const CHECK_ACTIVE_TEMPLATE_TOOL_ID = "htmx-django-intellisense_checkActiveTemplate";
@@ -30,7 +31,7 @@ export function orderToolDiagnostics(findings: readonly CapabilityDiagnostic[]):
 }
 
 export interface CheckedDocument {
-  languageId: "html" | "django-html";
+  languageId: LanguageId;
   version: number;
   dirty: boolean;
 }

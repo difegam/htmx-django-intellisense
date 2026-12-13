@@ -2,11 +2,11 @@ import type { CatalogIndex, HtmxVersionMode } from "../catalog.js";
 import { analyzeDocument } from "../diagnostics.js";
 import { createLineIndex } from "../partialRename.js";
 import type { ScanResult } from "../scanner.js";
-import type { CapabilityDiagnostic } from "./contracts.js";
+import type { CapabilityDiagnostic, LanguageId } from "./contracts.js";
 
 export interface TemplateDiagnosticsInput {
   text: string;
-  languageId: "html" | "django-html";
+  languageId: LanguageId;
   mode: HtmxVersionMode;
 }
 

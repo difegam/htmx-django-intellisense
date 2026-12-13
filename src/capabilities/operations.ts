@@ -11,9 +11,15 @@ import {
   type CheckInput,
   type ErrorCode,
   type LookupInput,
+  type Operation,
+  type Severity,
 } from "./contracts.js";
 
-function invalid(code: ErrorCode, message: string, operation: "check" | "catalog"): CapabilityResult {
+function invalid(
+  code: ErrorCode,
+  message: string,
+  operation: Exclude<Operation, "unknown">,
+): CapabilityResult {
   return makeFailure(operation, code, message);
 }
 
@@ -83,11 +89,11 @@ export function lookupAttribute(input: LookupInput, catalog: CatalogIndex): Capa
   }
 }
 
-export function checkExitCode(result: CapabilityResult, threshold: "warning" | "hint"): 0 | 1 | 2 {
+export function checkExitCode(result: CapabilityResult, failOn: Severity): 0 | 1 | 2 {
   if (!result.ok) return 2;
   if (result.operation !== "check") return 0;
   const hasFinding = result.diagnostics.some(
-    (diagnostic) => threshold === "hint" || diagnostic.severity === "warning",
+    (diagnostic) => failOn === "hint" || diagnostic.severity === "warning",
   );
   return hasFinding ? 1 : 0;
 }

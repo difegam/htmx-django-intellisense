@@ -17,9 +17,9 @@ Use the application's installed versions and existing conventions to build the c
 1. **Run the static checker on changed templates.** Use the exact HTMX mode when known; use `compatible` for mixed or unknown versions. Check saved files by path and unsaved buffers by passing their complete contents on stdin. Read each diagnostic, fix applicable findings, then rerun the same check and relevant Django tests.
 
 ```sh
-htmx-django check path/to/template.html --mode 2 --json
-cat path/to/template.html | htmx-django check --stdin --language django-html --mode compatible --json
-htmx-django catalog hx-get --mode 2 --json
+htmx-django check path/to/template.html --htmx-version 2 --json
+cat path/to/template.html | htmx-django check --stdin --language django-html --htmx-version compatible --json
+htmx-django catalog hx-get --htmx-version 2 --json
 ```
 
 For request-header and template-version details, checker limits and results, and Skills CLI installation commands, read [workflow reference](references/workflow.md).
