@@ -1,6 +1,7 @@
 .vscode/**
 .vscode-test/**
 .superpowers/**
+.impeccable/**
 .agents/**
 skills-lock.json
 src/**
