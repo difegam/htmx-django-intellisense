@@ -104,6 +104,16 @@ Open the `examples/` workspace (or any HTML/Django template project) and run thr
 1. `Ctrl/Cmd+click` the template path in `{% include "first.html#card" %}` or `render(request, "first.html#card")`. Confirm the template file opens.
 1. Introduce a duplicate `{% partialdef card %}` in the same file. Confirm the **Rename duplicate to 'card_2'** quick fix appears and renames the later definition.
 
+### Check the agent tool in Copilot Chat
+
+Extension-host and smoke tests call the Language Model Tool directly through `vscode.lm.invokeTool`. To confirm Copilot agent mode discovers and calls it, run:
+
+```bash
+just agent-check
+```
+
+The recipe packages the VSIX, opens a fixture template with a throwaway `htmx-tool-check` profile, installs the VSIX there, and sends an agent-mode prompt with [`code chat`](https://code.visualstudio.com/docs/configure/command-line). Sign in to Copilot and trust the folder if asked. If the tool is missing, run **Developer: Reload Window** and resend the prompt. Approve the **Check the active template?** confirmation, then confirm the answer reports an `unknown-attribute` finding for `hx-methd` on line 1. Delete the profile afterwards from **Profiles** in the gear menu.
+
 ## Inspect extension output
 
 When something behaves differently than expected, open **Output → HTMX Django IntelliSense** in the host VS Code window. The channel logs activation events, catalog loading, and runtime errors.

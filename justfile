@@ -75,6 +75,10 @@ test:
 test-extension:
     npm run test:extension
 
+[doc("Install the packaged VSIX into a throwaway profile and ask Copilot agent mode to call the tool")]
+agent-check:
+    ./scripts/agent-tool-check.sh
+
 [doc("Regenerate Marketplace and documentation demo assets")]
 demo-assets:
     npm run capture-screenshots
