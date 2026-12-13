@@ -8,6 +8,7 @@ docs_dir = "docs"
 site_dir = "site"
 use_directory_urls = true
 dev_addr = "localhost:1031"
+extra_css = ["stylesheets/extra.css"]
 nav = [
     { Home = "index.md" },
     { "Start Here" = [
@@ -72,14 +73,14 @@ features = [
 [[project.theme.palette]]
 scheme = "default"
 primary = "blue grey"
-accent = "light blue"
+accent = "custom"
 toggle.icon = "lucide/moon"
 toggle.name = "Switch to dark mode"
 
 [[project.theme.palette]]
 scheme = "slate"
 primary = "green"
-accent = "light blue"
+accent = "custom"
 toggle.icon = "lucide/sun"
 toggle.name = "Switch to light mode"
 
