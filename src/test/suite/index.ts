@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 
 import * as vscode from "vscode";
-import { CatalogIndex, type CatalogData } from "../../catalog.js";
+import { loadCatalog } from "../../catalog.js";
 import { checkTemplate } from "../../capabilities/operations.js";
 import { createCheckActiveTemplateTool } from "../../vscodeTools/checkActiveTemplate.js";
 import { CHECK_ACTIVE_TEMPLATE_TOOL_ID } from "../../vscodeTools/contracts.js";
@@ -68,10 +68,7 @@ function parseToolResult(result: vscode.LanguageModelToolResult): Record<string,
   return JSON.parse(text.value) as Record<string, unknown>;
 }
 
-async function checkActiveTemplateTool(): Promise<void> {
-  const extension = vscode.extensions.getExtension("difegam3.htmx-django-intellisense");
-  assert.ok(extension, "extension is discoverable");
-
+async function checkActiveTemplateTool(extension: vscode.Extension<unknown>): Promise<void> {
   // This is the first operation in the fresh host: it verifies the generated tool
   // activation event without opening a document or activating the extension manually.
   const toolOptions = { input: {}, toolInvocationToken: undefined };
@@ -81,10 +78,7 @@ async function checkActiveTemplateTool(): Promise<void> {
     message: "Open an HTML or Django template inside a trusted workspace, then invoke the check again.",
   });
   assert.equal(extension.isActive, true);
-  await extension.activate();
-  const catalog = new CatalogIndex(
-    JSON.parse(readFileSync(path.join(extension.extensionPath, "htmx.catalog.json"), "utf8")) as CatalogData,
-  );
+  const catalog = loadCatalog(path.join(extension.extensionPath, "htmx.catalog.json"));
   const adapter = createCheckActiveTemplateTool(catalog);
   const inputError = await adapter.invoke(
     { input: { path: "ignored" } as unknown as Record<string, never>, toolInvocationToken: undefined },
@@ -98,7 +92,7 @@ async function checkActiveTemplateTool(): Promise<void> {
   const cancellation = new vscode.CancellationTokenSource();
   cancellation.cancel();
   await assert.rejects(async () => {
-    await adapter.invoke({ input: {}, toolInvocationToken: undefined }, cancellation.token);
+    await adapter.invoke(toolOptions, cancellation.token);
   }, vscode.CancellationError);
 
   const workspace = vscode.workspace.workspaceFolders?.[0];
@@ -106,7 +100,7 @@ async function checkActiveTemplateTool(): Promise<void> {
   const ineligible = await vscode.workspace.openTextDocument({ language: "plaintext", content: "text" });
   await vscode.window.showTextDocument(ineligible);
   const ineligibleResult = parseToolResult(
-    await vscode.lm.invokeTool(CHECK_ACTIVE_TEMPLATE_TOOL_ID, { input: {}, toolInvocationToken: undefined }),
+    await vscode.lm.invokeTool(CHECK_ACTIVE_TEMPLATE_TOOL_ID, toolOptions),
   );
   assert.equal((ineligibleResult.error as { code: string }).code, "INVALID_INPUT");
   const templateUri = vscode.Uri.joinPath(workspace.uri, "agent-check.html");
@@ -196,9 +190,10 @@ async function valuesAt(content: string, marker: string): Promise<vscode.Complet
 }
 
 export async function run(): Promise<void> {
-  await checkActiveTemplateTool();
   const extension = vscode.extensions.getExtension("difegam3.htmx-django-intellisense");
   assert.ok(extension, "extension is discoverable");
+  // Runs first so it can verify the tool activation event before anything else activates the extension.
+  await checkActiveTemplateTool(extension);
   await extension.activate();
   await vscode.workspace
     .getConfiguration("htmxDjango")
