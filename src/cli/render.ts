@@ -1,4 +1,9 @@
-import { makeFailure, type CapabilityResult, type ErrorCode } from "../capabilities/contracts.js";
+import {
+  makeFailure,
+  type CapabilityDiagnostic,
+  type CapabilityResult,
+  type ErrorCode,
+} from "../capabilities/contracts.js";
 
 export const MAX_OUTPUT_BYTES = 4 * 1024 * 1024;
 
@@ -42,6 +47,16 @@ const HUMAN_OVERFLOW: RenderedOutput = {
   text: errorText("OUTPUT_TOO_LARGE", OVERFLOW_MESSAGE),
   overflow: true,
 };
+
+function plural(count: number, noun: string): string {
+  return `${count} ${noun}${count === 1 ? "" : "s"}`;
+}
+
+function findingsSummary(diagnostics: readonly CapabilityDiagnostic[]): string {
+  const warnings = diagnostics.filter((diagnostic) => diagnostic.severity === "warning").length;
+  const hints = diagnostics.length - warnings;
+  return `${plural(diagnostics.length, "finding")} (${plural(warnings, "warning")}, ${plural(hints, "hint")}).`;
+}
 
 export function renderHuman(result: CapabilityResult, sourceText?: string): RenderedOutput {
   if (!result.ok) {
@@ -90,6 +105,7 @@ export function renderHuman(result: CapabilityResult, sourceText?: string): Rend
         }
       }
     }
+    if (!addLine(findingsSummary(result.diagnostics))) return HUMAN_OVERFLOW;
   }
   return { text: `${lines.join("\n")}\n`, overflow: false };
 }

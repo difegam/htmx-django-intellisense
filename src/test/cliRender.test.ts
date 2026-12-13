@@ -71,3 +71,12 @@ test("source text that quotes an error code does not mark the output as overflow
   assert.equal(overflow, false);
   assert.match(text, /OUTPUT_TOO_LARGE/);
 });
+
+test("human check output ends with a findings summary", () => {
+  const hint = { ...checkResult.diagnostics[0]!, severity: "hint" as const };
+  const result: CapabilityResult = { ...checkResult, diagnostics: [...checkResult.diagnostics, hint, hint] };
+  const lines = renderHuman(result).text.trimEnd().split("\n");
+  assert.equal(lines.at(-1), "3 findings (1 warning, 2 hints).");
+  const single = renderHuman(checkResult).text.trimEnd().split("\n");
+  assert.equal(single.at(-1), "1 finding (1 warning, 0 hints).");
+});
