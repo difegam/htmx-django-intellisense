@@ -17,8 +17,9 @@ Run from repo root. `just` recipes wrap the same commands.
 - TS unit + coverage: `npm run test:coverage` (adds `--experimental-test-coverage`; CI reports this, no threshold gate yet)
 - Python only: `uv run --project tools pytest -c tools/pyproject.toml tools/tests`
 - Single Python test: `uv run --project tools pytest -c tools/pyproject.toml tools/tests/test_build_data.py::test_name -q`
-- Extension-host tests: `npm run test:extension` — downloads VS Code (`VSCODE_TEST_VERSION`, default `1.90.2`), installs `batisteo.vscode-django`, runs `src/test/suite/index.ts`. On Linux CI uses `xvfb-run -a`; locally on macOS no wrapper needed. CI runs this as a matrix over the `1.90.2` minimum and `stable`.
-- Packaged-VSIX smoke test: `npm run test:smoke` — compiles, packages, installs the `.vsix` into a throwaway profile, and asserts activation + one completion via `src/test/smoke/index.ts`. Override the download with `VSCODE_TEST_VERSION=1.90.2` to reuse the cached build.
+- Extension-host tests: `npm run test:extension` — downloads VS Code (`VSCODE_TEST_VERSION`, default `1.99.0`), installs `batisteo.vscode-django`, runs `src/test/suite/index.ts`. On Linux CI uses `xvfb-run -a`; locally on macOS no wrapper needed. CI runs this as a matrix over the `1.99.0` minimum and `stable`.
+- Packaged-VSIX smoke test: `npm run test:smoke` — compiles, packages, installs the `.vsix` into a throwaway profile, and asserts activation, one completion, and the Language Model Tool via `src/test/smoke/index.ts`. Defaults to `stable`; override with `VSCODE_TEST_VERSION=1.99.0` to reuse the cached minimum build. CI runs it as a matrix over `1.99.0` and `stable`.
+- Standalone CLI package: `npm run test:cli-package` — builds `packages/cli/`, packs and installs the tarball offline, and exercises the installed `htmx-django` binary via `src/test/cliPackage/index.ts`.
 - Compile (no test): `npm run compile`
 - Package VSIX: `npm run package`
 
@@ -32,7 +33,7 @@ CI also runs `uv run --project tools htmx-tools check-pins` (or `just check-pins
 
 ## CI order (match this locally before pushing)
 
-`npm run lint` → `npm run format:check` → `npm run check-types` → `npm run knip` → `uv run --project tools ruff check tools` + `uv run --project tools ruff format --check tools` → `uv run --project tools pyrefly check --config tools/pyproject.toml` → `uv run --project tools pytest -c tools/pyproject.toml tools/tests` → `npm run test:coverage` → `npm run build-data` (then verify catalog diff is clean) → `npm run build-snippets` (then verify `snippets/django-htmx.json` and `docs/reference/snippets.md` diffs are clean) → `uv run --project tools --group docs zensical build --clean --strict` → `uv run --project tools htmx-tools check-pins` → `npm run package` → `npx vsce ls --tree` → `uv build --project tools`. Separate CI jobs run the extension-host tests (`npm run test:extension`, matrix over VS Code `1.90.2`/`stable`) and the packaged-VSIX smoke test (`npm run test:smoke`).
+`npm run lint` → `npm run format:check` → `npm run check-types` → `npm run knip` → `uv run --project tools ruff check tools` + `uv run --project tools ruff format --check tools` → `uv run --project tools pyrefly check --config tools/pyproject.toml` → `uv run --project tools pytest -c tools/pyproject.toml tools/tests` → `npm run test:coverage` → `npm run test:cli-package` → `npm run build-data` (then verify catalog diff is clean) → `npm run build-snippets` (then verify `snippets/django-htmx.json` and `docs/reference/snippets.md` diffs are clean) → `uv run --project tools --group docs zensical build --clean --strict` → `uv run --project tools htmx-tools check-pins` → `npm run package` → `npx vsce ls --tree` → `uv build --project tools`. Separate CI jobs run the extension-host tests (`npm run test:extension`) and the packaged-VSIX smoke test (`npm run test:smoke`), each as a matrix over VS Code `1.99.0`/`stable`.
 
 ## Match CI locally
 
@@ -56,6 +57,13 @@ This assumes dependencies are already installed (`just init`). It runs linting, 
 - `snippets/django-htmx.json` — packaged snippets, contributed via `package.json` `contributes.snippets`. The only hand-edited source is `snippets/django-htmx.source.json`.
 - `docs/` → built to `site/` via `zensical` (`just docs`, `just docs-build`, `just docs-strict`). Docs deploy on push to `main` via `.github/workflows/docs.yml`.
 - `images/` — Marketplace/demo assets.
+- `src/cli/`, `src/capabilities/`, `packages/cli/` — the standalone `htmx-django` CLI source, the capability logic it shares with the VS Code tool, and its npm package manifest. `scripts/build-cli.js` bundles it into ignored `packages/cli/dist/` and generates `THIRD_PARTY_NOTICES.md`; add any new bundled npm dependency to `BUNDLED_PACKAGES` there.
+- `skills/htmx-django/` — the portable agent skill, copied into the CLI package at build time.
+
+## Dependency pins
+
+- `@types/vscode` is pinned exactly to the `engines.vscode` minimum (`1.99.0`). `vsce` refuses to package when the types are newer than the engine range ([validation source](https://github.com/microsoft/vscode-vsce/blob/main/src/validation.ts)), and a caret range would type-check against APIs the minimum host lacks. Bump both together.
+- `commander` and `zod` are pinned exactly because they are bundled into the shipped CLI; their versions are part of the CLI release.
 
 ## Python env notes
 

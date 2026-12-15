@@ -65,7 +65,7 @@ function createHostExtension(): string {
     JSON.stringify({
       name: "htmx-smoke-host",
       version: "0.0.0",
-      engines: { vscode: "^1.90.0" },
+      engines: { vscode: "^1.99.0" },
       main: "./extension.js",
     }),
   );
@@ -90,7 +90,9 @@ async function main(): Promise<void> {
   }
   const extensionsDir = mkdtempSync(path.join(tmpdir(), "htmx-smoke-ext-"));
   const userDataDir = mkdtempSync(path.join(tmpdir(), "htmx-smoke-user-"));
+  const workspaceDir = mkdtempSync(path.join(tmpdir(), "htmx-smoke-workspace-"));
   const hostDir = createHostExtension();
+  writeFileSync(path.join(workspaceDir, "agent-check.html"), '<div hx-status=""></div>\n');
   const profileArgs = ["--extensions-dir", extensionsDir, "--user-data-dir", userDataDir];
   for (const target of ["batisteo.vscode-django", vsix]) {
     const install = spawnSync(
@@ -107,11 +109,12 @@ async function main(): Promise<void> {
       extensionDevelopmentPath: hostDir,
       extensionTestsPath,
       vscodeExecutablePath,
-      launchArgs: profileArgs,
+      launchArgs: [...profileArgs, workspaceDir],
     });
   } finally {
     rmSync(extensionsDir, { recursive: true, force: true });
     rmSync(userDataDir, { recursive: true, force: true });
+    rmSync(workspaceDir, { recursive: true, force: true });
     rmSync(hostDir, { recursive: true, force: true });
   }
 }

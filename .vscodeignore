@@ -1,6 +1,7 @@
 .vscode/**
 .vscode-test/**
 .superpowers/**
+.impeccable/**
 .agents/**
 skills-lock.json
 src/**
@@ -13,6 +14,8 @@ vsc-extension-quickstart.md
 **/*.map
 **/*.ts
 esbuild.js
+packages/**
+skills/**
 
 # Only the esbuild bundle in dist/ ships; the tsc build in out/ is for tests.
 out/**
@@ -48,6 +51,8 @@ justfile
 node_modules/**
 package-lock.json
 eslint.config.mjs
+knip.json
+.prettierignore
 
 # Media/demo assets not required for runtime
 demo-1.png

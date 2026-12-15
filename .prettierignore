@@ -1,6 +1,10 @@
 # Build output and caches
 out/
 dist/
+packages/cli/dist/
+packages/cli/resources/
+packages/cli/skills/
+packages/cli/THIRD_PARTY_NOTICES.md
 .vscode-test/
 .cache/
 node_modules/

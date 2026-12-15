@@ -17,7 +17,7 @@
     "url": "https://github.com/difegam/htmx-django-intellisense/issues"
   },
   "engines": {
-    "vscode": "^1.90.0",
+    "vscode": "^1.99.0",
     "node": "^20.19.0 || ^22.12.0 || >=24"
   },
   "categories": [
@@ -92,12 +92,29 @@
         "language": "django-html",
         "path": "./snippets/django-htmx.json"
       }
+    ],
+    "languageModelTools": [
+      {
+        "name": "htmx-django-intellisense_checkActiveTemplate",
+        "displayName": "Check Active Template",
+        "modelDescription": "Check the active HTML or Django template in the current trusted workspace using the configured HTMX mode. Reads the current editor buffer, including unsaved edits, and returns static HTMX attribute/value and same-file Django partial diagnostics with source ranges. Use when asked to inspect or validate the open template. Open the intended template before calling. It does not render Django, inspect server responses, change files, or check browser behavior.",
+        "userDescription": "Check the active HTML or Django template, including unsaved edits.",
+        "toolReferenceName": "htmxCheckActiveTemplate",
+        "canBeReferencedInPrompt": true,
+        "inputSchema": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "when": "isWorkspaceTrusted"
+      }
     ]
   },
   "scripts": {
     "vscode:prepublish": "npm run check-types && npm run bundle",
     "bundle": "node esbuild.js --production",
     "bundle:watch": "node esbuild.js --watch",
+    "build:cli": "node scripts/build-cli.js",
     "compile": "tsc -p ./",
     "lint": "eslint .",
     "format": "prettier --write .",
@@ -110,6 +127,7 @@
     "test": "npm run test:unit && npm run check-snippets && uv run --project tools pytest -c tools/pyproject.toml tools/tests",
     "test:unit": "npm run compile && node --test out/test/*.test.js",
     "test:coverage": "npm run compile && node --test --experimental-test-coverage out/test/*.test.js",
+    "test:cli-package": "npm run compile && npm run build:cli && node --test out/test/cliPackage/index.js",
     "test:extension": "npm run compile && npm run bundle && node out/test/runTest.js",
     "test:smoke": "npm run compile && npm run package && node out/test/runSmoke.js",
     "capture-screenshots": "bash scripts/regenerate-demo-assets.sh",
@@ -117,17 +135,19 @@
   },
   "devDependencies": {
     "@types/node": "^26.6.11",
-    "@types/vscode": "^1.90.0",
+    "@types/vscode": "1.99.0",
     "@typescript-eslint/eslint-plugin": "~8.74.0",
     "@typescript-eslint/parser": "~8.74.0",
     "@vscode/test-electron": "^3.1.0",
     "@vscode/vsce": "4.1.1",
+    "commander": "15.1.0",
     "esbuild": "^0.28.2",
     "eslint": "^10.16.0",
     "knip": "^6.51.0",
     "ovsx": "^1.4.0",
     "prettier": "^3.10.2",
-    "typescript": "^5.9.3"
+    "typescript": "^5.9.3",
+    "zod": "4.6.7"
   },
   "extensionDependencies": [
     "batisteo.vscode-django"

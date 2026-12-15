@@ -23,6 +23,22 @@ def test_runtime_provider_manifest() -> None:
     assert "onLanguage:django-html" in manifest["activationEvents"]
     assert "onLanguage:python" in manifest["activationEvents"]
     assert "batisteo.vscode-django" in manifest["extensionDependencies"]
+    assert manifest["engines"]["vscode"] == "^1.99.0"
+
+
+def test_language_model_tool_manifest_contract() -> None:
+    tools = _read_json(ROOT / "package.json")["contributes"]["languageModelTools"]
+    assert len(tools) == 1
+    tool = tools[0]
+    assert tool["name"] == "htmx-django-intellisense_checkActiveTemplate"
+    assert tool["toolReferenceName"] == "htmxCheckActiveTemplate"
+    assert tool["canBeReferencedInPrompt"] is True
+    assert tool["when"] == "isWorkspaceTrusted"
+    assert tool["inputSchema"] == {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": False,
+    }
 
 
 def test_f5_launch_keeps_the_django_dependency_enabled() -> None:

@@ -45,6 +45,8 @@ nav = [
         { Settings = "reference/settings.md" },
         { "Catalog and Dynamic Syntax" = "reference/catalog-and-syntax.md" },
         { Snippets = "reference/snippets.md" },
+        { "Agent and Terminal CLI" = "reference/cli.md" },
+        { "VS Code Agent Tool" = "reference/vscode-tools.md" },
     ] },
 ]
 

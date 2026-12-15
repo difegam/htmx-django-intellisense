@@ -1,6 +1,12 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import path from "node:path";
 
 import * as vscode from "vscode";
+import { loadCatalog } from "../../catalog.js";
+import { checkTemplate } from "../../capabilities/operations.js";
+import { createCheckActiveTemplateTool } from "../../vscodeTools/checkActiveTemplate.js";
+import { CHECK_ACTIVE_TEMPLATE_TOOL_ID } from "../../vscodeTools/contracts.js";
 
 async function completions(
   document: vscode.TextDocument,
@@ -54,6 +60,123 @@ function markdownOf(value: unknown): string {
       : "";
 }
 
+function parseToolResult(result: vscode.LanguageModelToolResult): Record<string, unknown> {
+  const text = result.content.find(
+    (part): part is vscode.LanguageModelTextPart => part instanceof vscode.LanguageModelTextPart,
+  );
+  assert.ok(text, "tool returns JSON as a text part");
+  return JSON.parse(text.value) as Record<string, unknown>;
+}
+
+async function checkActiveTemplateTool(extension: vscode.Extension<unknown>): Promise<void> {
+  // This is the first operation in the fresh host: it verifies the generated tool
+  // activation event without opening a document or activating the extension manually.
+  const toolOptions = { input: {}, toolInvocationToken: undefined };
+  const beforeOpen = parseToolResult(await vscode.lm.invokeTool(CHECK_ACTIVE_TEMPLATE_TOOL_ID, toolOptions));
+  assert.deepEqual(beforeOpen.error, {
+    code: "INVALID_INPUT",
+    message: "Open an HTML or Django template inside a trusted workspace, then invoke the check again.",
+  });
+  assert.equal(extension.isActive, true);
+  const catalog = loadCatalog(path.join(extension.extensionPath, "htmx.catalog.json"));
+  const adapter = createCheckActiveTemplateTool(catalog);
+  const inputError = await adapter.invoke(
+    { input: { path: "ignored" } as unknown as Record<string, never>, toolInvocationToken: undefined },
+    new vscode.CancellationTokenSource().token,
+  );
+  assert.ok(inputError);
+  assert.deepEqual(parseToolResult(inputError).error, {
+    code: "INVALID_INPUT",
+    message: "The template check request must be an empty object.",
+  });
+  const cancellation = new vscode.CancellationTokenSource();
+  cancellation.cancel();
+  await assert.rejects(async () => {
+    await adapter.invoke(toolOptions, cancellation.token);
+  }, vscode.CancellationError);
+
+  const workspace = vscode.workspace.workspaceFolders?.[0];
+  assert.ok(workspace, "extension host test workspace is open");
+  const ineligible = await vscode.workspace.openTextDocument({ language: "plaintext", content: "text" });
+  await vscode.window.showTextDocument(ineligible);
+  const ineligibleResult = parseToolResult(
+    await vscode.lm.invokeTool(CHECK_ACTIVE_TEMPLATE_TOOL_ID, toolOptions),
+  );
+  assert.equal((ineligibleResult.error as { code: string }).code, "INVALID_INPUT");
+  const templateUri = vscode.Uri.joinPath(workspace.uri, "agent-check.html");
+  const cleanUri = vscode.Uri.joinPath(workspace.uri, "agent-check-clean.html");
+  const savedContent = readFileSync(templateUri.fsPath, "utf8");
+  const config = vscode.workspace.getConfiguration("htmxDjango");
+  const previousMode = config.get<string>("version", "compatible");
+  const previousValidation = config.get<boolean>("enableValidation", true);
+  try {
+    await config.update("version", "2", vscode.ConfigurationTarget.Global);
+    await config.update("enableValidation", true, vscode.ConfigurationTarget.Global);
+    const document = await vscode.workspace.openTextDocument(templateUri);
+    const editor = await vscode.window.showTextDocument(document);
+    await editor.edit((builder) =>
+      builder.replace(
+        new vscode.Range(document.positionAt(0), document.positionAt(document.getText().length)),
+        '<div hx-status=""></div>\n',
+      ),
+    );
+
+    const invoked = parseToolResult(await vscode.lm.invokeTool(CHECK_ACTIVE_TEMPLATE_TOOL_ID, toolOptions));
+    assert.equal(invoked.ok, true);
+    assert.equal(invoked.mode, "2");
+    assert.deepEqual(invoked.document, {
+      languageId: "html",
+      version: document.version,
+      dirty: true,
+    });
+    assert.deepEqual(invoked.diagnostics, [
+      {
+        code: "version-mismatch",
+        severity: "hint",
+        message: "'hx-status' is available in HTMX 4, not HTMX 2.",
+        range: { start: { line: 0, character: 5 }, end: { line: 0, character: 14 } },
+      },
+    ]);
+    assert.equal(readFileSync(templateUri.fsPath, "utf8"), savedContent, "tool does not save buffer edits");
+
+    const cliResult = checkTemplate(
+      {
+        text: document.getText(),
+        languageId: "html",
+        mode: "2",
+        source: { kind: "file", identity: document.uri.toString() },
+      },
+      catalog,
+    );
+    assert.equal(cliResult.ok, true);
+    if (cliResult.ok && cliResult.operation === "check") {
+      assert.deepEqual(invoked.diagnostics, cliResult.diagnostics);
+    }
+
+    const secondDocument = await vscode.workspace.openTextDocument(cleanUri);
+    await vscode.window.showTextDocument(secondDocument);
+    const secondResult = parseToolResult(
+      await vscode.lm.invokeTool(CHECK_ACTIVE_TEMPLATE_TOOL_ID, toolOptions),
+    );
+    assert.deepEqual(secondResult.diagnostics, []);
+    assert.deepEqual(secondResult.document, {
+      languageId: "html",
+      version: secondDocument.version,
+      dirty: false,
+    });
+
+    await config.update("enableValidation", false, vscode.ConfigurationTarget.Global);
+    const disabled = parseToolResult(await vscode.lm.invokeTool(CHECK_ACTIVE_TEMPLATE_TOOL_ID, toolOptions));
+    assert.deepEqual(disabled.error, {
+      code: "ACCESS_DENIED",
+      message: "Enable HTMX and same-file partial validation for this template.",
+    });
+  } finally {
+    await config.update("version", previousMode, vscode.ConfigurationTarget.Global);
+    await config.update("enableValidation", previousValidation, vscode.ConfigurationTarget.Global);
+  }
+}
+
 type RuntimeSnippet = {
   body: string[];
   description: string;
@@ -69,6 +192,8 @@ async function valuesAt(content: string, marker: string): Promise<vscode.Complet
 export async function run(): Promise<void> {
   const extension = vscode.extensions.getExtension("difegam3.htmx-django-intellisense");
   assert.ok(extension, "extension is discoverable");
+  // Runs first so it can verify the tool activation event before anything else activates the extension.
+  await checkActiveTemplateTool(extension);
   await extension.activate();
   await vscode.workspace
     .getConfiguration("htmxDjango")

@@ -1,0 +1,22 @@
+{
+  "name": "htmx-django-cli",
+  "version": "0.3.0",
+  "private": true,
+  "description": "Offline HTMX and Django template checks for developers and coding agents",
+  "license": "Apache-2.0",
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "bin": {
+    "htmx-django": "dist/cli.cjs"
+  },
+  "files": [
+    "dist/cli.cjs",
+    "resources/htmx.catalog.json",
+    "skills/htmx-django/SKILL.md",
+    "skills/htmx-django/references/workflow.md",
+    "README.md",
+    "LICENSE.txt",
+    "THIRD_PARTY_NOTICES.md"
+  ]
+}

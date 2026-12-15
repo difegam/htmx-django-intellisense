@@ -51,6 +51,7 @@ verify:
     uv run --project tools pyrefly check --config tools/pyproject.toml
     uv run --project tools pytest -c tools/pyproject.toml tools/tests
     npm run test:coverage
+    npm run test:cli-package
     npm run build-data
     npm run build-snippets
     git diff --exit-code -- htmx.catalog.json snippets/django-htmx.json docs/reference/snippets.md
@@ -73,6 +74,10 @@ test:
 [doc("Run the VS Code extension-host smoke tests")]
 test-extension:
     npm run test:extension
+
+[doc("Install the packaged VSIX into a throwaway profile and ask Copilot agent mode to call the tool")]
+agent-check:
+    ./scripts/agent-tool-check.sh
 
 [doc("Regenerate Marketplace and documentation demo assets")]
 demo-assets:
