@@ -71,6 +71,34 @@ Read the [full documentation](https://difegam.github.io/htmx-django-intellisense
 for guides on authoring HTMX, Django partials, configuration, testing,
 packaging, and releases.
 
+## Terminal CLI and agent skill
+
+The standalone `htmx-django` CLI runs the same offline checks and catalog
+lookups without VS Code, for terminals, CI, and coding agents. Until it is
+published to npm, build and install it from a checkout (Node.js 22.12+):
+
+```bash
+npm run build:cli
+npm pack ./packages/cli
+npm install --global ./htmx-django-cli-*.tgz
+```
+
+```bash
+htmx-django check templates/card.html --htmx-version 4
+htmx-django catalog hx-get --json
+```
+
+Exit codes: `0` clean, `1` findings at or above `--fail-on`, `2` invalid
+arguments or input, `130`/`143` interrupted. Install the portable agent skill
+with the [Skills CLI](https://github.com/vercel-labs/skills):
+
+```bash
+npx skills add difegam/htmx-django-intellisense --skill htmx-django
+```
+
+See the [CLI reference](docs/reference/cli.md) for options and the JSON
+result contract.
+
 ## Why HTMX Django IntelliSense
 
 - **Both HTMX majors.** One catalog covers HTMX `2.0.11` and `4.0.2`. Version-specific

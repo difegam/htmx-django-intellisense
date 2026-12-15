@@ -4,7 +4,7 @@ Release a version only after the committed catalog, source, docs, and VSIX have 
 
 ## Prepare
 
-1. Update the extension version in `package.json`.
+1. Update the version in `package.json` and `packages/cli/package.json` (they must match).
 1. Decide whether the pinned HTMX 2/4 release constants in `tools/src/htmx_django_intellisense/catalog.py` need an update.
 1. Regenerate the catalog if generator logic, source versions, or catalog metadata changed.
 1. Update user-visible docs and release notes for changed behavior.
@@ -25,6 +25,15 @@ matches `package.json`, runs the complete verification gate, packages one VSIX, 
 publishes that same artifact to both the Visual Studio Marketplace and Open VSX.
 Pushing a tag alone does not publish, and creating or publishing a prerelease does not
 publish to either registry.
+
+The same release also packs the standalone CLI tarball from `packages/cli/` after
+verification. The workflow fails unless `packages/cli/package.json` has the same
+version as `package.json`. The `publish-npm` job publishes that verified tarball to
+npm with [trusted publishing](https://docs.npmjs.com/trusted-publishers/) (OIDC, no
+npm token) and provenance. It is skipped while `packages/cli/package.json` is
+`"private": true`. Before the first npm release, choose the package name, remove
+`private`, create the `npm-publish` GitHub environment, and register this repository
+and `publish.yml` as the package's trusted publisher on npmjs.com.
 
 1. Tag the release commit and push the tag:
 

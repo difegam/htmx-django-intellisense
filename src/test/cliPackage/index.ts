@@ -1,11 +1,19 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawn, spawnSync } from "node:child_process";
+import { readFileSync } from "node:fs";
 import { mkdtemp, readFile, rename, rm } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 
 const root = path.resolve(__dirname, "../../..");
+const readVersion = (manifest: string): string =>
+  (JSON.parse(readFileSync(path.join(root, manifest), "utf8")) as { version: string }).version;
+const version = readVersion("packages/cli/package.json");
+
+test("CLI version stays in lockstep with the extension release", () => {
+  assert.equal(version, readVersion("package.json"));
+});
 
 test("packed CLI runs outside the checkout with only packaged resources", async (t) => {
   const temp = await mkdtemp(path.join(os.tmpdir(), "htmx-cli-package-"));
@@ -43,7 +51,10 @@ test("packed CLI runs outside the checkout with only packaged resources", async 
   const executable = path.join(install, "node_modules", "htmx-django-cli", "dist", "cli.cjs");
   const invoke = (args: string[], input?: string) =>
     spawnSync(process.execPath, [executable, ...args], { cwd: temp, input, encoding: "utf8" });
-  assert.equal(invoke(["--version"]).stdout, "0.3.0\n");
+  assert.equal(invoke(["--version"]).stdout, `${version}\n`);
+  // Lock the public command surface so adding or renaming a command is a deliberate change.
+  const commands = [...invoke(["--help"]).stdout.matchAll(/^ {2}(\w+) /gm)].map(([, name]) => name);
+  assert.deepEqual(commands, ["check", "catalog", "help"]);
   const clean = invoke(["check", "--stdin", "--language", "html", "--json"], "<div></div>");
   assert.equal(clean.status, 0);
   assert.equal(JSON.parse(clean.stdout).ok, true);
@@ -58,7 +69,8 @@ test("packed CLI runs outside the checkout with only packaged resources", async 
   assert.equal(JSON.parse(lookup.stdout).entry.canonicalName, "hx-get");
   const badArguments = invoke(["check", "--bad", "--json"]);
   assert.equal(badArguments.status, 2);
-  assert.equal(JSON.parse(badArguments.stdout).ok, false);
+  assert.equal(JSON.parse(badArguments.stdout).error.code, "INVALID_ARGUMENT");
+  assert.equal(badArguments.stdout.trim().split("\n").length, 1, "JSON mode writes one envelope");
 
   const packageRoot = path.dirname(path.dirname(executable));
   const catalogFile = path.join(packageRoot, "resources", "htmx.catalog.json");
