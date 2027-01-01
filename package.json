@@ -116,17 +116,17 @@
     "package": "vsce package"
   },
   "devDependencies": {
-    "@types/node": "^26.6.11",
+    "@types/node": "^26.6.12",
     "@types/vscode": "^1.90.0",
-    "@typescript-eslint/eslint-plugin": "~8.74.0",
-    "@typescript-eslint/parser": "~8.74.0",
-    "@vscode/test-electron": "^3.1.0",
+    "@typescript-eslint/eslint-plugin": "~8.79.0",
+    "@typescript-eslint/parser": "~8.79.0",
+    "@vscode/test-electron": "^4.0.0",
     "@vscode/vsce": "4.1.1",
     "esbuild": "^0.28.2",
-    "eslint": "^10.16.0",
-    "knip": "^6.51.0",
-    "ovsx": "^1.4.0",
-    "prettier": "^3.10.2",
+    "eslint": "^10.17.0",
+    "knip": "^6.59.0",
+    "ovsx": "^1.5.0",
+    "prettier": "^3.10.3",
     "typescript": "^5.9.3"
   },
   "extensionDependencies": [
